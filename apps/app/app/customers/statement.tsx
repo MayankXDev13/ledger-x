@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import * as FileSystem from "expo-file-system/legacy";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { useStatement } from "@/hooks/useStatement";
@@ -88,14 +89,26 @@ export default function StatementScreen() {
         applied.end || null,
       );
 
+      let shareUri = uri;
+      if (FileSystem.cacheDirectory) {
+        const namedUri = `${FileSystem.cacheDirectory}${filename}`;
+        try {
+          await FileSystem.deleteAsync(namedUri, { idempotent: true });
+          await FileSystem.moveAsync({ from: uri, to: namedUri });
+          shareUri = namedUri;
+        } catch {
+          shareUri = uri;
+        }
+      }
+
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, {
+        await Sharing.shareAsync(shareUri, {
           mimeType: "application/pdf",
           dialogTitle: filename,
           UTI: "com.adobe.pdf",
         });
       } else {
-        Alert.alert("Sharing unavailable", `PDF saved to ${uri}`);
+        Alert.alert("Sharing unavailable", `PDF saved to ${shareUri}`);
       }
     } catch (error) {
       Alert.alert(

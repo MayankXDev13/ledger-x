@@ -158,6 +158,7 @@ export function jsonResponse(
 export const ERROR_DESCRIPTIONS: Record<number, string> = {
   400: "Validation failed",
   401: "Unauthenticated",
+  403: "Feature disabled",
   404: "Resource not found",
   410: "Feature removed",
   500: "Internal server error",

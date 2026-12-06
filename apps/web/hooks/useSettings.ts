@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { settingsApi, type UserSettings } from "@/lib/api";
+import { formatApiError } from "@/lib/api-error";
 import { toast } from "sonner";
 
 export const settingsKeys = {
@@ -25,7 +26,7 @@ export function useUpdateSettings() {
       qc.setQueryData(settingsKeys.detail(), data);
       await qc.invalidateQueries({ queryKey: settingsKeys.all });
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => toast.error(formatApiError(err)),
   });
 }
 

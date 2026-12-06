@@ -20,6 +20,22 @@ describe("error envelope", () => {
     expect(body.details).toHaveProperty("phone");
   });
 
+  it("surfaces root-level form errors for invalid JSON bodies (L3)", async () => {
+    const response = await requestApp(makeTestApp(), "/customers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: "{not-valid-json",
+    });
+
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as {
+      error?: string;
+      details?: Record<string, string[]>;
+    };
+    expect(body.error).toBe("Validation failed");
+    expect(body.details?._form?.[0]).toContain("valid JSON");
+  });
+
   it("returns JSON 404 for an unknown route", async () => {
     const response = await requestApp(makeTestApp(), "/not-a-route");
 

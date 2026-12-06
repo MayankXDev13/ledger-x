@@ -78,6 +78,13 @@ export const OPERATIONS: Record<string, OperationDefinition> = {
         description: "Where to send the browser after sign-in.",
         schema: { type: "string", format: "uri" },
       },
+      {
+        name: "errorCallbackURL",
+        in: "query",
+        required: false,
+        description: "Where to send the browser when OAuth sign-in fails.",
+        schema: { type: "string", format: "uri" },
+      },
     ],
     responses: {
       302: {
@@ -123,7 +130,7 @@ export const OPERATIONS: Record<string, OperationDefinition> = {
     parameters: [idParameter("Audit entry id")],
     responses: {
       200: jsonResponse("Audit entry", ref("AuditLog")),
-      ...errorResponses(401, 404),
+      ...errorResponses(400, 401, 404),
     },
   },
 
@@ -165,7 +172,7 @@ export const OPERATIONS: Record<string, OperationDefinition> = {
     parameters: [idParameter("Customer id")],
     responses: {
       200: jsonResponse("Customer", ref("Customer")),
-      ...errorResponses(401, 404),
+      ...errorResponses(400, 401, 404),
     },
   },
   "POST /customers": {
@@ -192,13 +199,13 @@ export const OPERATIONS: Record<string, OperationDefinition> = {
     },
   },
   "DELETE /customers/:id": {
-    summary: "Soft-delete a customer",
+    summary: "Soft-delete a customer and their transactions",
     tags: ["customers"],
     auth: true,
     parameters: [idParameter("Customer id")],
     responses: {
       200: jsonResponse("Customer deleted", ref("Success")),
-      ...errorResponses(401, 404),
+      ...errorResponses(400, 401, 404),
     },
   },
 
@@ -227,7 +234,7 @@ export const OPERATIONS: Record<string, OperationDefinition> = {
     parameters: [idParameter("Transaction id")],
     responses: {
       200: jsonResponse("Transaction", ref("Transaction")),
-      ...errorResponses(401, 404),
+      ...errorResponses(400, 401, 404),
     },
   },
   "POST /transactions": {
@@ -260,7 +267,7 @@ export const OPERATIONS: Record<string, OperationDefinition> = {
     parameters: [idParameter("Transaction id")],
     responses: {
       200: jsonResponse("Transaction deleted", ref("Success")),
-      ...errorResponses(401, 404),
+      ...errorResponses(400, 401, 404),
     },
   },
 
@@ -321,9 +328,18 @@ export const OPERATIONS: Record<string, OperationDefinition> = {
     description: "Excludes deleted and sample rows.",
     tags: ["exports"],
     auth: true,
+    parameters: [
+      {
+        name: "customerId",
+        in: "query",
+        required: false,
+        description: "Optional customer UUID to scope exported transactions.",
+        schema: { type: "string", format: "uuid" },
+      },
+    ],
     responses: {
       200: csvResponse("CSV attachment of transactions"),
-      ...errorResponses(401),
+      ...errorResponses(400, 401),
     },
   },
 
@@ -346,7 +362,7 @@ export const OPERATIONS: Record<string, OperationDefinition> = {
     requestBody: { schema: validators.deleteAccountSchema },
     responses: {
       200: jsonResponse("Account deleted", ref("Success")),
-      ...errorResponses(400, 401),
+      ...errorResponses(400, 401, 403),
     },
   },
 
@@ -386,7 +402,7 @@ export const OPERATIONS: Record<string, OperationDefinition> = {
     requestBody: { schema: validators.settingsUpdateSchema },
     responses: {
       200: jsonResponse("Updated settings", ref("Settings")),
-      ...errorResponses(400, 401),
+      ...errorResponses(400, 401, 403),
     },
   },
 
@@ -397,7 +413,7 @@ export const OPERATIONS: Record<string, OperationDefinition> = {
     parameters: queryParameters(validators.collectionQuerySchema),
     responses: {
       200: jsonResponse("Outstanding receivables", ref("CollectionResponse")),
-      ...errorResponses(400, 401),
+      ...errorResponses(400, 401, 404),
     },
   },
 
@@ -417,8 +433,9 @@ export const OPERATIONS: Record<string, OperationDefinition> = {
     tags: ["sample-data"],
     auth: true,
     responses: {
+      200: jsonResponse("Existing sample records (already seeded)", ref("SampleDataResult")),
       201: jsonResponse("Created sample records", ref("SampleDataResult")),
-      ...errorResponses(401),
+      ...errorResponses(401, 403),
     },
   },
   "DELETE /sample-data": {

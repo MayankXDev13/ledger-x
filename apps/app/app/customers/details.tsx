@@ -179,7 +179,12 @@ export default function CustomerDetailsScreen() {
     if (!customer) return;
     const message = `Ledger Update - Ledger-X\n\nCustomer: ${customer.name}\nBalance: ${balanceText()}`;
     const phone = customer.phone.replace(/\D/g, "");
-    Linking.openURL(`sms:${phone}?body=${encodeURIComponent(message)}`);
+    const sep = Platform.OS === "ios" ? "&" : "?";
+    Linking.openURL(`sms:${phone}${sep}body=${encodeURIComponent(message)}`).catch(
+      () => {
+        Alert.alert("SMS unavailable", "Could not open the messaging app.");
+      },
+    );
   };
 
   const sendWhatsApp = async () => {

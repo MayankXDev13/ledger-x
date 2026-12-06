@@ -81,6 +81,12 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
     "/dashboard/*",
     "/collection/*",
     "/statements/*",
+    "/exports/*",
+    "/account/*",
+    "/audit-logs/*",
+    "/settings/*",
+    "/books/*",
+    "/auth/me",
   ]) {
     app.use(path, noStoreLedgerGet);
   }
@@ -173,6 +179,8 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
         if (token && location) {
           const sep = location.includes("#") ? "&" : "#";
           const newHeaders = new Headers(res.headers);
+          newHeaders.set("Cache-Control", "no-store");
+          newHeaders.set("Pragma", "no-cache");
           newHeaders.set(
             "location",
             `${location}${sep}token=${encodeURIComponent(token)}`,

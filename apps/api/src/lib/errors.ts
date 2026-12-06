@@ -17,10 +17,15 @@ export class ApiError extends Error {
 }
 
 export function validationResponse(ctx: Context<AppEnv>, error: ZodError) {
+  const { fieldErrors, formErrors } = error.flatten();
+  const details: ErrorDetails = { ...(fieldErrors as ErrorDetails) };
+  if (formErrors.length > 0) {
+    details._form = formErrors;
+  }
   return ctx.json(
     {
       error: "Validation failed",
-      details: error.flatten().fieldErrors as ErrorDetails,
+      details,
     },
     400,
   );
