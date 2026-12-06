@@ -100,13 +100,14 @@ export default function EditCustomerScreen() {
 
   const handleDeleteCustomer = async () => {
     if (!id) return;
-
+    setShowDeleteConfirm(false);
     try {
       await deleteCustomerMutation.mutateAsync(id);
       router.replace("/(tabs)/customers");
     } catch (err) {
-      console.error("Error deleting customer:", err);
-      setError("Failed to delete customer");
+      setError(
+        err instanceof Error ? err.message : "Failed to delete customer",
+      );
     }
   };
 

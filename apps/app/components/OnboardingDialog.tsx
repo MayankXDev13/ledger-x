@@ -51,9 +51,11 @@ export function OnboardingDialog() {
     setSaving(true);
     try {
       await update({ onboardingCompleted: true });
-      setOpen(false);
+    } catch {
+      // Allow the user to proceed even if persisting the flag fails transiently.
     } finally {
       setSaving(false);
+      setOpen(false);
     }
   };
 
@@ -61,9 +63,11 @@ export function OnboardingDialog() {
     setSaving(true);
     try {
       await update({ onboardingDismissed: true });
-      setOpen(false);
+    } catch {
+      // Allow dismissal even if the network request fails.
     } finally {
       setSaving(false);
+      setOpen(false);
     }
   };
 
@@ -166,7 +170,7 @@ export function OnboardingDialog() {
                 disabled={saving}
                 className="px-4 py-2.5 rounded-lg bg-brand-primary-fill"
               >
-                <Text className="text-xs font-bold text-black">
+                <Text className="text-xs font-bold text-white">
                   {isLast ? "Finish setup" : "Next"}
                 </Text>
               </Pressable>

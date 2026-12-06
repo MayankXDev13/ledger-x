@@ -1,6 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { customersApi } from "@/lib/api";
-import { collectionKeys, customerKeys, dashboardKeys } from "./query-keys";
+import {
+  collectionKeys,
+  customerKeys,
+  dashboardKeys,
+  statementKeys,
+  transactionKeys,
+} from "./query-keys";
 
 export { customerKeys };
 
@@ -41,8 +47,11 @@ export function useUpdateCustomer() {
     onSuccess: async (_, { id }) => {
       await Promise.all([
         qc.invalidateQueries({ queryKey: customerKeys.lists() }),
+        qc.invalidateQueries({ queryKey: customerKeys.balances() }),
         qc.invalidateQueries({ queryKey: customerKeys.detail(id) }),
+        qc.invalidateQueries({ queryKey: dashboardKeys.all }),
         qc.invalidateQueries({ queryKey: collectionKeys.all }),
+        qc.invalidateQueries({ queryKey: statementKeys.all }),
       ]);
     },
   });
@@ -57,6 +66,8 @@ export function useDeleteCustomer() {
       await Promise.all([
         qc.invalidateQueries({ queryKey: customerKeys.lists() }),
         qc.invalidateQueries({ queryKey: customerKeys.balances() }),
+        qc.invalidateQueries({ queryKey: transactionKeys.all }),
+        qc.invalidateQueries({ queryKey: statementKeys.all }),
         qc.invalidateQueries({ queryKey: dashboardKeys.all }),
         qc.invalidateQueries({ queryKey: collectionKeys.all }),
       ]);

@@ -24,7 +24,7 @@ interface ButtonProps {
 }
 
 const VARIANT_SURFACE: Record<ButtonVariant, string> = {
-  primary: "bg-brand-primary-fill active:bg-brand-deep",
+  primary: "bg-brand-primary-fill active:opacity-80",
   secondary: "border border-line bg-transparent active:bg-surface-raised",
   ghost: "bg-transparent active:bg-surface",
   danger: "bg-danger active:bg-danger-text",

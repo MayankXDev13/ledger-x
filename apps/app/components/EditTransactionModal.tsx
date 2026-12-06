@@ -75,6 +75,11 @@ export function EditTransactionModal({
         paymentMethod,
       );
       onClose();
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Could not save transaction";
+      setError(msg);
+      announce(msg);
     } finally {
       setSaving(false);
     }

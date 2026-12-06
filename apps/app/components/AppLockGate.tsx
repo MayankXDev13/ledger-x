@@ -15,6 +15,7 @@ import {
   loadAttemptState,
   resetAttempts,
   saveAttemptState,
+  subscribeLockChange,
   verifyPin,
 } from "@/lib/app-lock";
 import {
@@ -50,6 +51,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [cooldownUntil, setCooldownUntil] = useState<number | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [attempts, setAttempts] = useState(0);
   const [bioAvailable, setBioAvailable] = useState(false);
   const [lockOn, setLockOn] = useState(false);
@@ -117,6 +119,43 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     evaluate();
   }, [evaluate]);
+
+  // Sync lockOn & biometrics immediately when the user toggles App Lock in Profile.
+  useEffect(() => {
+    return subscribeLockChange((enabled) => {
+      setLockOn(enabled);
+      if (!enabled) {
+        setLocked(false);
+        return;
+      }
+      Promise.all([
+        LocalAuthentication.hasHardwareAsync(),
+        LocalAuthentication.isEnrolledAsync(),
+      ])
+        .then(([biometrics, enrolled]) => setBioAvailable(biometrics && enrolled))
+        .catch(() => setBioAvailable(false));
+    });
+  }, []);
+
+  // Live 1-second tick while a wrong-PIN cooldown is active so the countdown
+  // updates and the Unlock button re-enables automatically when it expires.
+  useEffect(() => {
+    if (cooldownUntil === null) return;
+    setNowMs(Date.now());
+    if (cooldownUntil <= Date.now()) {
+      setCooldownUntil(null);
+      return;
+    }
+    const timer = setInterval(() => {
+      const current = Date.now();
+      setNowMs(current);
+      if (current >= cooldownUntil) {
+        setCooldownUntil(null);
+        setError(null);
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [cooldownUntil]);
 
   // Auto-lock on background past the timer.
   useEffect(() => {
@@ -186,7 +225,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   if (!locked) return <>{children}</>;
 
   const cooldownRemaining =
-    cooldownUntil !== null ? Math.max(0, cooldownUntil - Date.now()) : 0;
+    cooldownUntil !== null ? Math.max(0, cooldownUntil - nowMs) : 0;
 
   return (
     <View

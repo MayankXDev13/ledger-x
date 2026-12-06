@@ -118,16 +118,22 @@ export function createReplayGuard() {
   }[] = [];
 
   async function flushQueued() {
-    while (queuedWaiters.length > 0) {
-      const batch = queuedWaiters;
-      queuedWaiters = [];
-      const nextTask = batch[batch.length - 1].task;
-      try {
-        const result = await nextTask();
-        for (const waiter of batch) waiter.resolve(result);
-      } catch (err) {
-        for (const waiter of batch) waiter.reject(err);
+    try {
+      while (queuedWaiters.length > 0) {
+        const batch = queuedWaiters;
+        queuedWaiters = [];
+        const nextTask = batch[batch.length - 1].task;
+        try {
+          const result = await nextTask();
+          for (const waiter of batch) waiter.resolve(result);
+        } catch (err) {
+          for (const waiter of batch) waiter.reject(err);
+        }
       }
+    } finally {
+      // Cleared synchronously right after the loop sees queuedWaiters empty,
+      // eliminating the microtask gap where a late waiter could hang forever.
+      running = false;
     }
   }
 
@@ -149,9 +155,7 @@ export function createReplayGuard() {
         return await task();
       } finally {
         if (queuedWaiters.length > 0) {
-          void flushQueued().finally(() => {
-            running = false;
-          });
+          void flushQueued();
         } else {
           running = false;
         }

@@ -40,12 +40,30 @@ export const authClient = createAuthClient({
 });
 
 export async function getSessionToken(): Promise<string | null> {
-  return AsyncStorage.getItem(TOKEN_KEY);
+  const secure = await SecureStore.getItemAsync(TOKEN_KEY).catch(() => null);
+  if (secure) return secure;
+
+  // One-time migration from legacy plaintext AsyncStorage into SecureStore.
+  const legacy = await AsyncStorage.getItem(TOKEN_KEY).catch(() => null);
+  if (legacy) {
+    await SecureStore.setItemAsync(TOKEN_KEY, legacy).catch(() => undefined);
+    await AsyncStorage.removeItem(TOKEN_KEY).catch(() => undefined);
+    return legacy;
+  }
+  return null;
 }
 
 export async function setSessionToken(token: string | null): Promise<void> {
-  if (token) await AsyncStorage.setItem(TOKEN_KEY, token);
-  else await AsyncStorage.removeItem(TOKEN_KEY);
+  if (token) {
+    await SecureStore.setItemAsync(TOKEN_KEY, token);
+    // Clean up any legacy plaintext entry.
+    await AsyncStorage.removeItem(TOKEN_KEY).catch(() => undefined);
+  } else {
+    await Promise.allSettled([
+      SecureStore.deleteItemAsync(TOKEN_KEY),
+      AsyncStorage.removeItem(TOKEN_KEY),
+    ]);
+  }
 }
 
 export async function getAuthHeaders(): Promise<Record<string, string>> {

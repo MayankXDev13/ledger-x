@@ -7,10 +7,7 @@ import {
   ViewStyle,
   ScrollViewProps,
 } from "react-native";
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 type ScreenContainerProps = {
   children?: React.ReactNode;
@@ -34,10 +31,10 @@ export default function ScreenContainer({
   bottomSpacing = 12,
   ...scrollProps
 }: ScreenContainerProps) {
-  const insets = useSafeAreaInsets();
-  const paddingTop = (edges.includes("top") ? insets.top : 0) + topSpacing;
-  const paddingBottom =
-    (edges.includes("bottom") ? insets.bottom : 0) + bottomSpacing;
+  // SafeAreaView already applies the requested edge insets; only add extra
+  // layout spacing here so insets are never double-applied.
+  const paddingTop = topSpacing;
+  const paddingBottom = bottomSpacing;
 
   if (scroll) {
     return (

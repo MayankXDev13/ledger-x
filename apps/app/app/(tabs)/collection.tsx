@@ -281,7 +281,9 @@ export default function CollectionScreen() {
       });
     }
 
-    return [...pendingRows, ...queuedOnlyRows, ...mergedRows];
+    return [...pendingRows, ...queuedOnlyRows, ...mergedRows].filter(
+      (row) => row.outstanding > 0,
+    );
   }, [data, pendingCustomers, queuedEntries, directory]);
 
   const renderItem = ({ item }: { item: CollectionRow }) => {

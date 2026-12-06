@@ -30,9 +30,9 @@ describe("moneyPresentation", () => {
     expect(result.sign).toBe("−");
   });
 
-  test("an unpaid balance of 60 days or more is overdue", () => {
-    expect(moneyPresentation({ type: "debit", ageDays: OVERDUE_AFTER_DAYS }).tone).toBe("overdue");
-    expect(moneyPresentation({ type: "debit", ageDays: OVERDUE_AFTER_DAYS - 1 }).tone).toBe("debit");
+  test("an unpaid balance strictly older than 60 days (60+ bucket) is overdue", () => {
+    expect(moneyPresentation({ type: "debit", ageDays: OVERDUE_AFTER_DAYS + 1 }).tone).toBe("overdue");
+    expect(moneyPresentation({ type: "debit", ageDays: OVERDUE_AFTER_DAYS }).tone).toBe("debit");
   });
 
   test("a payment stays a payment even when it is old", () => {
@@ -41,15 +41,15 @@ describe("moneyPresentation", () => {
 });
 
 describe("balanceTone", () => {
-  test("a current or unknown age is neutral", () => {
+  test("a current or 31-60 day age is neutral", () => {
     expect(balanceTone(null)).toBe("neutral");
     expect(balanceTone(undefined)).toBe("neutral");
     expect(balanceTone(12)).toBe("neutral");
-    expect(balanceTone(OVERDUE_AFTER_DAYS - 1)).toBe("neutral");
+    expect(balanceTone(OVERDUE_AFTER_DAYS)).toBe("neutral");
   });
 
-  test("an overdue age is danger", () => {
-    expect(balanceTone(OVERDUE_AFTER_DAYS)).toBe("danger");
+  test("an overdue age (> 60 days) is danger", () => {
+    expect(balanceTone(OVERDUE_AFTER_DAYS + 1)).toBe("danger");
     expect(balanceTone(66)).toBe("danger");
   });
 });
