@@ -229,8 +229,12 @@ export default function ProfileScreen() {
   const handleLogout = async () => {
     if (isLoggingOut) return;
     setIsLoggingOut(true);
-    await signOut();
-    router.replace(LOGIN_ROUTE);
+    try {
+      await signOut();
+      router.replace(LOGIN_ROUTE);
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
   const shareApp = async () => {

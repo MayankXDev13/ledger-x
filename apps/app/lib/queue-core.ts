@@ -39,13 +39,13 @@ export function isDuplicate(items: QueueItem[], id: string): boolean {
 export type FailureKind = "permanent" | "transient";
 
 /**
- * Classify a failure. 4xx (except 408/429) means the server rejected the
+ * Classify a failure. 4xx (except 401/408/429) means the server rejected the
  * payload — retrying unchanged will never succeed, so the item becomes a
- * visible failed entry. Network errors and 5xx stay pending for replay.
+ * visible failed entry. Auth expiry (401), network errors and 5xx stay pending.
  */
 export function classifyFailure(status: number | null): FailureKind {
   if (status === null) return "transient";
-  if (status === 408 || status === 429) return "transient";
+  if (status === 401 || status === 408 || status === 429) return "transient";
   if (status >= 500) return "transient";
   if (status >= 400) return "permanent";
   return "transient";

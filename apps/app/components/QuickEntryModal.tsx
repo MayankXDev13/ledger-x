@@ -37,7 +37,8 @@ export function QuickEntryModal({
   onEntryAdded,
 }: QuickEntryModalProps) {
   const insets = useSafeAreaInsets();
-  const { queueTransaction, outstanding, isOnline } = useOfflineQueue();
+  const { queueTransaction, pendingCustomers, outstanding, isOnline } =
+    useOfflineQueue();
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [amount, setAmount] = useState("");
@@ -47,8 +48,20 @@ export function QuickEntryModal({
   const [error, setError] = useState<string | null>(null);
 
   const customersQuery = useCustomers(visible);
-  const customers = customersQuery.data ?? [];
-  const loading = customersQuery.isLoading;
+  const customers = useMemo<Customer[]>(() => {
+    const server = customersQuery.data ?? [];
+    const seen = new Set(server.map((c) => c.id));
+    const offlineOnly: Customer[] = pendingCustomers
+      .filter((c) => !seen.has(c.id))
+      .map((c) => ({
+        id: c.id,
+        userId: "",
+        name: c.name,
+        phone: c.phone,
+      }));
+    return [...offlineOnly, ...server];
+  }, [customersQuery.data, pendingCustomers]);
+  const loading = customersQuery.isLoading && customers.length === 0;
 
   useEffect(() => {
     if (visible) {

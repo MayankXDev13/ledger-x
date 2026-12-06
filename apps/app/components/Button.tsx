@@ -1,13 +1,12 @@
 import type { ReactNode } from "react";
 import {
   ActivityIndicator,
-  Pressable,
   Text,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
 import { cn } from "@/lib/cn";
-import { usePressable } from "@/lib/press-feedback";
+import { AnimatedPressable, usePressable } from "@/lib/press-feedback";
 import { colors } from "@/lib/theme";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
@@ -53,7 +52,7 @@ export function Button({
   const press = usePressable();
 
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
@@ -81,6 +80,6 @@ export function Button({
           </Text>
         </>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }

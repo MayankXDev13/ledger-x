@@ -20,13 +20,12 @@ import { CustomerAvatar } from "@/components/CustomerAvatar";
 import { MoneyText } from "@/components/MoneyText";
 import { AgingStrip } from "@/components/AgingStrip";
 import { colors } from "@/lib/theme";
-import { usePressable } from "@/lib/press-feedback";
+import { pressFeedbackStyle } from "@/lib/press-feedback";
 import { ErrorState } from "@/components/ErrorState";
 
 type Balance = { outstanding: number; ageDays: number | null };
 
 export default function CustomersScreen() {
-  const press = usePressable();
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
   const {
@@ -119,9 +118,7 @@ export default function CustomersScreen() {
     return (
       <Link href={`/customers/details?id=${item.id}`} asChild>
         <Pressable
-          onPressIn={press.onPressIn}
-          onPressOut={press.onPressOut}
-          style={press.animatedStyle}
+          style={pressFeedbackStyle()}
           className="flex-row items-center gap-3 border-b border-line py-3.5 active:opacity-80"
           accessibilityRole="button"
           accessibilityLabel={`${item.name}, ${item.phone}${

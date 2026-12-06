@@ -35,16 +35,26 @@ export function useConnectivity(): ConnectivityState {
       }
     };
 
-    const subscription = AppState.addEventListener("change", (appState) => {
+    const appStateSubscription = AppState.addEventListener("change", (appState) => {
       setState((prev) => ({ ...prev, appState }));
       if (appState === "active") readNetwork();
+    });
+
+    const networkSubscription = Network.addNetworkStateListener((network) => {
+      if (!cancelled) {
+        setState((prev) => ({
+          ...prev,
+          isOnline: !!network.isConnected,
+        }));
+      }
     });
 
     readNetwork();
 
     return () => {
       cancelled = true;
-      subscription.remove();
+      appStateSubscription.remove();
+      networkSubscription.remove();
     };
   }, []);
 

@@ -14,6 +14,7 @@ import * as SecureStore from "expo-secure-store";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const TOKEN_KEY = "ledgerx_session_token";
+const CACHED_USER_KEY = "ledgerx_session_user";
 
 function baseUrl(): string {
   const url = process.env.EXPO_PUBLIC_API_URL;
@@ -65,10 +66,43 @@ export type SessionUser = {
  * `unreachable` is kept apart from `anonymous` on purpose: a dropped
  * connection must never sign a shopkeeper out of the app.
  */
+export async function getCachedSessionUser(): Promise<SessionUser | null> {
+  try {
+    const raw = await AsyncStorage.getItem(CACHED_USER_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SessionUser>;
+    if (typeof parsed.id === "string" && typeof parsed.email === "string") {
+      return toSessionUser({
+        id: parsed.id,
+        email: parsed.email,
+        name: parsed.name ?? null,
+        image: parsed.image ?? null,
+      });
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function setCachedSessionUser(
+  user: SessionUser | null,
+): Promise<void> {
+  try {
+    if (user) {
+      await AsyncStorage.setItem(CACHED_USER_KEY, JSON.stringify(user));
+    } else {
+      await AsyncStorage.removeItem(CACHED_USER_KEY);
+    }
+  } catch {
+    // Non-fatal: cold-start offline cache is best-effort.
+  }
+}
+
 export type SessionState =
   | { status: "authenticated"; user: SessionUser }
   | { status: "anonymous" }
-  | { status: "unreachable" };
+  | { status: "unreachable"; cachedUser: SessionUser | null };
 
 function toSessionUser(u: {
   id: string;
@@ -106,14 +140,21 @@ export async function revalidateSession(): Promise<SessionState> {
     if (result.data.session?.token) {
       await setSessionToken(result.data.session.token);
     }
+    const user = toSessionUser(
+      result.data.user as Parameters<typeof toSessionUser>[0],
+    );
+    await setCachedSessionUser(user);
     return {
       status: "authenticated",
-      user: toSessionUser(result.data.user as Parameters<typeof toSessionUser>[0]),
+      user,
     };
   }
 
   const token = await getSessionToken();
-  if (!token) return { status: "anonymous" };
+  if (!token) {
+    await setCachedSessionUser(null);
+    return { status: "anonymous" };
+  }
 
   let res: Response;
   try {
@@ -121,8 +162,9 @@ export async function revalidateSession(): Promise<SessionState> {
       headers: { Authorization: `Bearer ${token}` },
     });
   } catch {
-    // The network is down. Keep the token; the user may still be signed in.
-    return { status: "unreachable" };
+    // The network is down. Keep the token and restore the cached user profile
+    // so cold-starting offline never kicks a signed-in shopkeeper to login.
+    return { status: "unreachable", cachedUser: await getCachedSessionUser() };
   }
 
   if (res.ok) {
@@ -132,15 +174,18 @@ export async function revalidateSession(): Promise<SessionState> {
       name?: string | null;
       image?: string | null;
     };
-    return { status: "authenticated", user: toSessionUser(u) };
+    const user = toSessionUser(u);
+    await setCachedSessionUser(user);
+    return { status: "authenticated", user };
   }
 
   if (res.status === 401 || res.status === 403) {
     await setSessionToken(null);
+    await setCachedSessionUser(null);
     return { status: "anonymous" };
   }
 
-  return { status: "unreachable" };
+  return { status: "unreachable", cachedUser: await getCachedSessionUser() };
 }
 
 export async function signInWithGoogle(): Promise<SessionUser> {
@@ -150,14 +195,27 @@ export async function signInWithGoogle(): Promise<SessionUser> {
   });
   const user = await getSessionUser();
   if (!user) throw new Error("Google sign-in did not establish a session");
+  await setCachedSessionUser(user);
   return user;
 }
 
 export async function signOut(): Promise<void> {
+  const token = await getSessionToken();
   try {
-    await authClient.signOut();
+    await Promise.allSettled([
+      authClient.signOut(),
+      token
+        ? fetch(`${baseUrl()}/auth/logout`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+          })
+        : Promise.resolve(),
+    ]);
+  } catch {
+    // Always complete local sign-out even when the device is offline.
   } finally {
     await setSessionToken(null);
+    await setCachedSessionUser(null);
   }
 }
 

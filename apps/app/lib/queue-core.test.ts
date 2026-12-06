@@ -82,7 +82,8 @@ describe("classifyFailure", () => {
     expect(classifyFailure(503)).toBe("transient");
   });
 
-  it("treats timeouts and rate limits as transient", () => {
+  it("treats auth expiry, timeouts and rate limits as transient", () => {
+    expect(classifyFailure(401)).toBe("transient");
     expect(classifyFailure(408)).toBe("transient");
     expect(classifyFailure(429)).toBe("transient");
   });

@@ -19,7 +19,7 @@ import { CustomerAvatar } from "@/components/CustomerAvatar";
 import { MoneyText } from "@/components/MoneyText";
 import { Button } from "@/components/Button";
 import { colors } from "@/lib/theme";
-import { usePressable } from "@/lib/press-feedback";
+import { pressFeedbackStyle } from "@/lib/press-feedback";
 import { ErrorState } from "@/components/ErrorState";
 import { useOfflineQueue } from "@/hooks/useOfflineQueue";
 import { entriesNotIn } from "@/lib/queue-core";
@@ -49,8 +49,7 @@ function dayLabel(date: Date): string {
 
 export default function LedgerScreen() {
   const insets = useSafeAreaInsets();
-  const press = usePressable();
-  const { queuedEntries } = useOfflineQueue();
+  const { queuedEntries, pendingCustomers } = useOfflineQueue();
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
 
@@ -75,8 +74,10 @@ export default function LedgerScreen() {
 
   const customerName = useCallback(
     (customerId: string) =>
-      customers.find((c) => c.id === customerId)?.name ?? "Unknown",
-    [customers],
+      customers.find((c) => c.id === customerId)?.name ??
+      pendingCustomers.find((c) => c.id === customerId)?.name ??
+      "Unknown",
+    [customers, pendingCustomers],
   );
 
   /**
@@ -144,9 +145,7 @@ export default function LedgerScreen() {
     return (
       <Link href={`/customers/details?id=${item.customerId}`} asChild>
         <Pressable
-          onPressIn={press.onPressIn}
-          onPressOut={press.onPressOut}
-          style={press.animatedStyle}
+          style={pressFeedbackStyle()}
           className="flex-row items-center gap-3 border-b border-line py-3.5 active:opacity-80"
           accessibilityRole="button"
           accessibilityLabel={`${customerName(item.customerId)}, ${
@@ -232,9 +231,7 @@ export default function LedgerScreen() {
             <Pressable
               key={option.key}
               onPress={() => setFilter(option.key)}
-              onPressIn={press.onPressIn}
-              onPressOut={press.onPressOut}
-              style={press.animatedStyle}
+              style={pressFeedbackStyle()}
               className="min-h-[44px] justify-center active:opacity-70"
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}

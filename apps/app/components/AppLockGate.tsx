@@ -54,6 +54,8 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   const [bioAvailable, setBioAvailable] = useState(false);
   const [lockOn, setLockOn] = useState(false);
   const backgroundedAt = useRef<number | null>(null);
+  const userId = session?.user.id ?? null;
+  const lastEvaluatedUserId = useRef<string | null | undefined>(undefined);
   // Read inside the AppState listener, which must not be re-subscribed on
   // every session change.
   const sessionRef = useRef(session);
@@ -77,12 +79,17 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     // briefly unlocked in front of ledger content.
     if (loading) return;
 
+    // Only re-lock on cold start or when the signed-in user actually changes —
+    // never on background session revalidations (which would loop iOS biometrics).
+    if (lastEvaluatedUserId.current === userId) return;
+    lastEvaluatedUserId.current = userId;
+
     const enabled = await isLockEnabled();
     setLockOn(enabled);
     // Without a session there is nothing to protect: the lock is removed
     // with the session, so a signed-out app goes straight to the login
     // screen instead of a PIN prompt.
-    if (!enabled || !session) {
+    if (!enabled || !userId) {
       setLocked(false);
       setChecking(false);
       return;
@@ -93,7 +100,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     const biometrics = await LocalAuthentication.hasHardwareAsync();
     const enrolled = await LocalAuthentication.isEnrolledAsync();
     setBioAvailable(biometrics && enrolled);
-  }, [loading, session]);
+  }, [loading, userId]);
 
   const tryBiometrics = useCallback(async () => {
     const result = await LocalAuthentication.authenticateAsync({

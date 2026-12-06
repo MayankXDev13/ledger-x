@@ -44,7 +44,7 @@ export default function CustomerDetailsScreen() {
   const insets = useSafeAreaInsets();
 
   const [typeFilter, setTypeFilter] = useState<"all" | "credit" | "debit">("all");
-  const { queuedEntries } = useOfflineQueue();
+  const { queuedEntries, pendingCustomers } = useOfflineQueue();
   const [refreshing, setRefreshing] = useState(false);
 
   const [editingTransaction, setEditingTransaction] =
@@ -52,14 +52,30 @@ export default function CustomerDetailsScreen() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteEntryId, setDeleteEntryId] = useState<string | null>(null);
 
-  const customerQuery = useCustomer(id);
-  const transactionsQuery = useInfiniteCustomerTransactions(id, {
-    pageSize: PAGE_SIZE,
-  });
+  const pendingCustomer = useMemo(
+    () => pendingCustomers.find((c) => c.id === id) ?? null,
+    [pendingCustomers, id],
+  );
+  const customerQuery = useCustomer(pendingCustomer ? undefined : id);
+  const transactionsQuery = useInfiniteCustomerTransactions(
+    pendingCustomer ? undefined : id,
+    {
+      pageSize: PAGE_SIZE,
+    },
+  );
   const updateTransactionMutation = useUpdateTransaction();
   const deleteTransactionMutation = useDeleteTransaction();
 
-  const customer = customerQuery.data ?? null;
+  const customer =
+    customerQuery.data ??
+    (pendingCustomer
+      ? {
+          id: pendingCustomer.id,
+          userId: "",
+          name: pendingCustomer.name,
+          phone: pendingCustomer.phone,
+        }
+      : null);
   const entries = useMemo<Transaction[]>(() => {
     const pages = transactionsQuery.data?.pages ?? [];
     const seen = new Set<string>();
@@ -99,10 +115,14 @@ export default function CustomerDetailsScreen() {
     balance: totalCredit - totalDebit,
   };
 
-  const loading = customerQuery.isLoading || transactionsQuery.isLoading;
+  const loading = pendingCustomer
+    ? false
+    : customerQuery.isLoading || transactionsQuery.isLoading;
   const loadingMore = transactionsQuery.isFetchingNextPage;
   const hasMore = Boolean(transactionsQuery.hasNextPage);
-  const rawError = customerQuery.error ?? transactionsQuery.error;
+  const rawError = pendingCustomer
+    ? null
+    : (customerQuery.error ?? transactionsQuery.error);
   const error = rawError
     ? rawError instanceof Error
       ? rawError.message

@@ -12,6 +12,7 @@ import { AppState } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   revalidateSession,
+  setCachedSessionUser,
   signOut as signOutSession,
   type SessionUser,
 } from "@/lib/auth-session";
@@ -49,16 +50,28 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       const result = await revalidateSession();
       if (result.status === "authenticated") {
-        setUser(result.user);
+        // Keep object reference stable across foreground revalidations so
+        // downstream consumers like AppLockGate do not treat it as a new login.
+        setUser((prev) =>
+          prev &&
+          prev.id === result.user.id &&
+          prev.email === result.user.email &&
+          prev.name === result.user.name &&
+          prev.image === result.user.image
+            ? prev
+            : result.user,
+        );
       } else if (result.status === "anonymous") {
         // The session is gone, so device-local lock, offline queue, and cached data go with it.
         await clearAppLock();
         await clearQueue().catch(() => undefined);
         queryClient.clear();
         setUser(null);
+      } else if (result.status === "unreachable" && result.cachedUser) {
+        // Cold-starting offline restores the last verified user profile so the
+        // shopkeeper can keep working offline instead of being sent to login.
+        setUser((prev) => prev ?? result.cachedUser);
       }
-      // "unreachable" keeps the current session: a dropped connection must
-      // never sign a shopkeeper out.
     } catch {
       setUser(null);
     } finally {
@@ -72,9 +85,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
    * immediately instead of waiting for another round trip.
    */
   const completeSignIn = useCallback((next: SessionUser) => {
+    void setCachedSessionUser(next);
     setUser(next);
     setLoading(false);
-  }, [queryClient]);
+  }, []);
 
   const signOut = useCallback(async () => {
     await signOutSession();

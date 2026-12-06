@@ -28,7 +28,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { BrandLogo } from "@/components/BrandLogo";
 import { useOfflineQueue } from "@/hooks/useOfflineQueue";
 import { useAppearance } from "@/lib/appearance-provider";
-import { usePressable } from "@/lib/press-feedback";
+import { pressFeedbackStyle } from "@/lib/press-feedback";
 
 const MONTH_LABELS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -86,7 +86,6 @@ function HomeSkeleton() {
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useAppearance();
-  const press = usePressable();
   const { session, loading: authLoading } = useAuth();
   const { outstanding, items, syncing, isOnline, retry, discard, queuedEntries } =
     useOfflineQueue();
@@ -294,9 +293,7 @@ export default function DashboardScreen() {
             <View className="mt-5 flex-row gap-3">
               <Pressable
                 onPress={() => setQuickEntryType("credit")}
-                onPressIn={press.onPressIn}
-                onPressOut={press.onPressOut}
-                style={press.animatedStyle}
+                style={pressFeedbackStyle()}
                 className="min-h-[52px] flex-1 flex-row items-center justify-center gap-1 rounded-xl bg-brand-primary-fill px-4 active:opacity-80"
                 accessibilityRole="button"
                 accessibilityLabel="You Gave (Udhar)"
@@ -308,9 +305,7 @@ export default function DashboardScreen() {
               </Pressable>
               <Pressable
                 onPress={() => setQuickEntryType("debit")}
-                onPressIn={press.onPressIn}
-                onPressOut={press.onPressOut}
-                style={press.animatedStyle}
+                style={pressFeedbackStyle()}
                 className="min-h-[52px] flex-1 items-center justify-center rounded-xl border border-line bg-surface px-4 active:opacity-80"
                 accessibilityRole="button"
                 accessibilityLabel="You Got (Payment)"

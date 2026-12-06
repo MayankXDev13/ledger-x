@@ -33,7 +33,7 @@ import { AgingStrip } from "@/components/AgingStrip";
 import { formatCurrency } from "@/types/database";
 import type { CollectionRow, Customer } from "@/lib/api";
 import { colors } from "@/lib/theme";
-import { usePressable } from "@/lib/press-feedback";
+import { pressFeedbackStyle } from "@/lib/press-feedback";
 import { announce } from "@/lib/announce";
 
 function ageLabel(ageDays: number | null): string {
@@ -54,7 +54,6 @@ function escapeHtml(value: string): string {
 type BusyAction = "share" | "copy" | "download" | "print" | null;
 
 export default function CollectionScreen() {
-  const press = usePressable();
   const insets = useSafeAreaInsets();
   const [sort, setSort] = useState<"amount" | "age">("amount");
   const { isEnabled } = useFeatureFlags();
@@ -296,9 +295,7 @@ export default function CollectionScreen() {
         <View className="flex-1">
           <Link href={`/customers/details?id=${item.customerId}`} asChild>
             <Pressable
-              onPressIn={press.onPressIn}
-              onPressOut={press.onPressOut}
-              style={press.animatedStyle}
+              style={pressFeedbackStyle()}
               className="min-h-[44px] justify-center active:opacity-70"
               accessibilityRole="button"
               accessibilityLabel={`Open ${item.name}, ${formatCurrency(item.outstanding)} outstanding`}

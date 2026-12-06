@@ -254,31 +254,6 @@ export function OfflineQueueProvider({ children }: { children: ReactNode }) {
       );
       await reload();
 
-      // Optimistically patch transaction lists immediately (deduplicated by id
-      // against queuedEntries in details.tsx and ledger.tsx).
-      const optimisticTx: Transaction = {
-        id: item.id,
-        userId: "",
-        customerId: data.customerId,
-        amount: data.amount,
-        type: data.type,
-        paymentMethod: data.paymentMethod ?? null,
-        note: data.note ?? null,
-        createdAt: item.createdAt,
-      };
-      queryClient.setQueriesData<InfiniteData<PagedTransactions>>(
-        { queryKey: transactionKeys.byCustomerInfinite(data.customerId) },
-        (old) => applyCreatedTransactionToInfinite(old, optimisticTx),
-      );
-      queryClient.setQueryData<Transaction[]>(
-        dashboardKeys.recentTransactions(),
-        (old) => {
-          if (!old) return old;
-          if (old.some((tx) => tx.id === optimisticTx.id)) return old;
-          return [optimisticTx, ...old].slice(0, 5);
-        },
-      );
-
       if (isOnline) {
         const prevBalances = queryClient.getQueryData<CustomerBalancesMap>(
           customerKeys.balances(),
@@ -289,37 +264,73 @@ export function OfflineQueueProvider({ children }: { children: ReactNode }) {
         const delta = creditDelta - debitDelta;
         const syncStartedAt = Date.now();
 
-        await sync();
+        const syncedCount = await sync();
         await assertAccepted(item.id, userId);
 
-        // Patch only inactive aggregate caches that `sync()` did not refetch
-        // (active queries already hold the fresh server response, and offline
-        // pending writes are folded by screen overlays).
-        const wasNotRefetched = (key: readonly unknown[]) =>
-          (queryClient.getQueryState(key)?.dataUpdatedAt ?? 0) < syncStartedAt;
+        // Only patch inactive caches when the server actually accepted this write
+        // (i.e. syncedCount > 0 and item is no longer pending in the queue).
+        // When offline or on transient failure, screen overlays fold pending
+        // queuedEntries so patching here would double-count; on permanent 4xx
+        // rejection assertAccepted throws above so no ghost entry is written.
+        const remaining = await listAll(userId);
+        const stillPending = remaining.some(
+          (entry) => entry.id === item.id && entry.status === "pending",
+        );
 
-        if (wasNotRefetched(customerKeys.balances())) {
-          queryClient.setQueryData<CustomerBalancesMap>(
-            customerKeys.balances(),
-            (old) => applyBalanceDelta(old, data.customerId, delta),
-          );
-        }
-        if (wasNotRefetched(dashboardKeys.metrics())) {
-          queryClient.setQueryData<DashboardMetrics>(
-            dashboardKeys.metrics(),
-            (old) => applyTransactionToDashboardMetrics(old, delta, item.createdAt),
-          );
-        }
-        if (wasNotRefetched(dashboardKeys.analytics())) {
-          queryClient.setQueryData<Analytics>(dashboardKeys.analytics(), (old) =>
-            applyTransactionToDashboardAnalytics(old, {
-              customerId: data.customerId,
-              creditDelta,
-              debitDelta,
-              createdAt: item.createdAt,
-              previousCustomerOutstanding: prevOutstanding,
-            }),
-          );
+        if (syncedCount > 0 && !stillPending) {
+          const syncedTx: Transaction = {
+            id: item.id,
+            userId,
+            customerId: data.customerId,
+            amount: data.amount,
+            type: data.type,
+            paymentMethod: data.paymentMethod ?? null,
+            note: data.note ?? null,
+            createdAt: item.createdAt,
+          };
+
+          const wasNotRefetched = (key: readonly unknown[]) =>
+            (queryClient.getQueryState(key)?.dataUpdatedAt ?? 0) < syncStartedAt;
+
+          if (wasNotRefetched(transactionKeys.byCustomerInfinite(data.customerId))) {
+            queryClient.setQueriesData<InfiniteData<PagedTransactions>>(
+              { queryKey: transactionKeys.byCustomerInfinite(data.customerId) },
+              (old) => applyCreatedTransactionToInfinite(old, syncedTx),
+            );
+          }
+          if (wasNotRefetched(dashboardKeys.recentTransactions())) {
+            queryClient.setQueryData<Transaction[]>(
+              dashboardKeys.recentTransactions(),
+              (old) => {
+                if (!old) return old;
+                if (old.some((tx) => tx.id === syncedTx.id)) return old;
+                return [syncedTx, ...old].slice(0, 5);
+              },
+            );
+          }
+          if (wasNotRefetched(customerKeys.balances())) {
+            queryClient.setQueryData<CustomerBalancesMap>(
+              customerKeys.balances(),
+              (old) => applyBalanceDelta(old, data.customerId, delta),
+            );
+          }
+          if (wasNotRefetched(dashboardKeys.metrics())) {
+            queryClient.setQueryData<DashboardMetrics>(
+              dashboardKeys.metrics(),
+              (old) => applyTransactionToDashboardMetrics(old, delta, item.createdAt),
+            );
+          }
+          if (wasNotRefetched(dashboardKeys.analytics())) {
+            queryClient.setQueryData<Analytics>(dashboardKeys.analytics(), (old) =>
+              applyTransactionToDashboardAnalytics(old, {
+                customerId: data.customerId,
+                creditDelta,
+                debitDelta,
+                createdAt: item.createdAt,
+                previousCustomerOutstanding: prevOutstanding,
+              }),
+            );
+          }
         }
       }
       return item.id;
@@ -342,8 +353,13 @@ export function OfflineQueueProvider({ children }: { children: ReactNode }) {
       if (!userId) return;
       await discardItem(id, userId);
       await reload();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: transactionKeys.all }),
+        queryClient.invalidateQueries({ queryKey: customerKeys.all }),
+        queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
+      ]);
     },
-    [userId, reload],
+    [userId, reload, queryClient],
   );
 
   /** Queued writes the server has not accepted yet. */

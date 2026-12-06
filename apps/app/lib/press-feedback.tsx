@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
-import { AccessibilityInfo, type StyleProp, type ViewStyle } from "react-native";
 import {
+  AccessibilityInfo,
+  Pressable,
+  type PressableStateCallbackType,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
+import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -15,15 +21,22 @@ import {
  */
 export const PRESS_DURATION_MS = 120;
 
+/** Reanimated-backed Pressable so animated press styles actually animate. */
+export const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
 /**
- * Returns the animated press style and the press handlers.
- *
- * Spread the handlers onto a `Pressable` and add `animatedStyle` to its style:
- *
- * ```tsx
- * const press = usePressable();
- * <Pressable onPressIn={press.onPressIn} onPressOut={press.onPressOut} style={[styles.row, press.animatedStyle]}>
- * ```
+ * Per-item press feedback style callback for plain `<Pressable>` rows inside
+ * lists, avoiding shared animated state across sibling list items.
+ */
+export function pressFeedbackStyle(
+  extra?: StyleProp<ViewStyle>,
+): (state: PressableStateCallbackType) => StyleProp<ViewStyle> {
+  return ({ pressed }) => [extra, pressed ? { opacity: 0.8 } : undefined];
+}
+
+/**
+ * Returns the animated press style and the press handlers for a single
+ * `<AnimatedPressable>` instance (never share one hook result across list rows).
  */
 export function usePressable() {
   const progress = useSharedValue(0);
@@ -49,18 +62,19 @@ export function usePressable() {
   }));
 
   const onPressIn = () => {
-    progress.value = reduceMotion ? 1 : withTiming(1, { duration: PRESS_DURATION_MS });
+    progress.value = reduceMotion
+      ? 1
+      : withTiming(1, { duration: PRESS_DURATION_MS });
   };
 
   const onPressOut = () => {
-    progress.value = reduceMotion ? 0 : withTiming(0, { duration: PRESS_DURATION_MS });
+    progress.value = reduceMotion
+      ? 0
+      : withTiming(0, { duration: PRESS_DURATION_MS });
   };
 
   return {
-    // Reanimated's animated style type is not structurally assignable to
-    // `StyleProp<ViewStyle>`; it holds a plain opacity value, so it is safe
-    // to pass straight to a `Pressable` style array.
-    animatedStyle: animatedStyle as unknown as StyleProp<ViewStyle>,
+    animatedStyle,
     onPressIn,
     onPressOut,
     reduceMotion,
