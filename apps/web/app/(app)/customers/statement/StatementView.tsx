@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/BrandLogo";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -229,13 +230,16 @@ export function StatementView() {
       {/* Printable document */}
       <div className="statement-document rounded-xl border border-border bg-card p-6 sm:p-8 print:border-0 print:p-0">
         <div className="flex flex-wrap items-start justify-between gap-6 pb-5 border-b border-border">
-          <div>
-            <p className="text-lg font-bold text-foreground tracking-tight">
-              Ledger<span className="text-primary">-X</span>
-            </p>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Customer account statement
-            </p>
+          <div className="flex items-center gap-3">
+            <BrandLogo size={34} className="shrink-0" />
+            <div>
+              <p className="text-lg font-bold text-foreground tracking-tight leading-tight">
+                Ledger<span className="text-brand-text">-X</span>
+              </p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Customer account statement
+              </p>
+            </div>
           </div>
           <div className="w-full min-w-0 text-right sm:w-auto">
             <p className="text-xs text-muted-foreground">Statement period</p>

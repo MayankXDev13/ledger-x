@@ -25,8 +25,9 @@ import { Button } from "@/components/Button";
 import { MoneyText } from "@/components/MoneyText";
 import { AgingLegend, AgingStrip } from "@/components/AgingStrip";
 import { SectionHeader } from "@/components/SectionHeader";
+import { BrandLogo } from "@/components/BrandLogo";
 import { useOfflineQueue } from "@/hooks/useOfflineQueue";
-import { colors } from "@/lib/theme";
+import { useAppearance } from "@/lib/appearance-provider";
 import { usePressable } from "@/lib/press-feedback";
 
 const MONTH_LABELS = [
@@ -84,6 +85,7 @@ function HomeSkeleton() {
 
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
+  const { colors } = useAppearance();
   const press = usePressable();
   const { session, loading: authLoading } = useAuth();
   const { outstanding, items, syncing, isOnline, retry, discard, queuedEntries } =
@@ -188,13 +190,16 @@ export default function DashboardScreen() {
         }
       >
         <View className="flex-row items-start justify-between">
-          <View>
-            <Text className="font-mukta-black text-[24px] leading-[30px] text-ink">
-              Ledger-<Text className="text-brand-primary">X</Text>
-            </Text>
-            <Text className="mt-0.5 font-mukta text-[15px] text-ink-muted">
-              Namaste, {firstName}
-            </Text>
+          <View className="flex-row items-center gap-3">
+            <BrandLogo size={36} />
+            <View>
+              <Text className="font-mukta-black text-[24px] leading-[30px] text-ink">
+                Ledger-<Text className="text-brand-primary-text">X</Text>
+              </Text>
+              <Text className="mt-0.5 font-mukta text-[15px] text-ink-muted">
+                Namaste, {firstName}
+              </Text>
+            </View>
           </View>
           <Text className="mt-1 font-plex text-[11px] uppercase tracking-[1.5px] text-ink-muted">
             {format(new Date(), "d MMM").toUpperCase()}

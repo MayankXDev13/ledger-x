@@ -11,6 +11,7 @@ import {
   FileSpreadsheet,
   Loader2,
   LogOut,
+  Palette,
   Save,
   Shield,
   Trash2,
@@ -25,6 +26,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AppearanceSettings } from "@/components/settings/AppearanceSettings";
 
 import { useAuth } from "@/hooks/useAuth";
 import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
@@ -177,7 +179,7 @@ export default function SettingsPage() {
           Settings &amp; Preferences
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Manage your account profile, UPI collections, data exports, and security.
+          Manage your account profile, theme &amp; logo, UPI collections, data exports, and security.
         </p>
       </div>
 
@@ -185,21 +187,28 @@ export default function SettingsPage() {
         <TabsList className="bg-card border border-border/60 p-1 rounded-xl h-auto flex flex-wrap gap-1">
           <TabsTrigger
             value="account"
-            className="gap-2 px-4 py-2 text-xs font-semibold rounded-lg data-[state=active]:bg-primary/10 data-[state=active]:text-primary"
+            className="gap-2 px-4 py-2 text-xs font-semibold rounded-lg data-[state=active]:bg-primary/10 data-[state=active]:text-brand-text"
           >
             <User className="w-3.5 h-3.5" />
             Account &amp; Profile
           </TabsTrigger>
           <TabsTrigger
+            value="appearance"
+            className="gap-2 px-4 py-2 text-xs font-semibold rounded-lg data-[state=active]:bg-primary/10 data-[state=active]:text-brand-text"
+          >
+            <Palette className="w-3.5 h-3.5" />
+            Appearance
+          </TabsTrigger>
+          <TabsTrigger
             value="data"
-            className="gap-2 px-4 py-2 text-xs font-semibold rounded-lg data-[state=active]:bg-primary/10 data-[state=active]:text-primary"
+            className="gap-2 px-4 py-2 text-xs font-semibold rounded-lg data-[state=active]:bg-primary/10 data-[state=active]:text-brand-text"
           >
             <Download className="w-3.5 h-3.5" />
             Data &amp; Export
           </TabsTrigger>
           <TabsTrigger
             value="security"
-            className="gap-2 px-4 py-2 text-xs font-semibold rounded-lg data-[state=active]:bg-primary/10 data-[state=active]:text-primary"
+            className="gap-2 px-4 py-2 text-xs font-semibold rounded-lg data-[state=active]:bg-primary/10 data-[state=active]:text-brand-text"
           >
             <Shield className="w-3.5 h-3.5" />
             Security &amp; Danger
@@ -325,7 +334,12 @@ export default function SettingsPage() {
           )}
         </TabsContent>
 
-        {/* ─── TAB 2: DATA & EXPORT ─── */}
+        {/* ─── TAB 2: APPEARANCE (THEME & LOGO) ─── */}
+        <TabsContent value="appearance" className="space-y-5">
+          <AppearanceSettings />
+        </TabsContent>
+
+        {/* ─── TAB 3: DATA & EXPORT ─── */}
         <TabsContent value="data" className="space-y-5">
           <Section
             icon={Download}

@@ -1,11 +1,12 @@
 import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors } from "@/lib/theme";
+import { useAppearance } from "@/lib/appearance-provider";
 import { useFeatureFlags } from "@/lib/feature-flags-provider";
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
+  const { colors } = useAppearance();
   const { isEnabled, loading } = useFeatureFlags();
 
   // The Collection tab is behind the administrator's collection flag. It is

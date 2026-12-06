@@ -32,9 +32,9 @@ import {
   Cog,
   HandCoins,
   LogOut,
-  TrendingUp,
   Users,
 } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 import {
   avatarInitials,
   deriveFirstName,
@@ -114,12 +114,10 @@ export function AppSidebar() {
             collapsed && "justify-center",
           )}
         >
-          <div className="w-9 h-9 bg-primary rounded-lg flex items-center justify-center shadow-lg shadow-primary/25">
-            <TrendingUp className="w-5 h-5 text-white font-bold" />
-          </div>
+          <BrandLogo size={36} className="shrink-0" />
           {!collapsed && (
             <span className="text-base font-bold text-sidebar-foreground tracking-tight whitespace-nowrap">
-              Ledger<span className="text-primary">-X</span>
+              Ledger<span className="text-brand-text">-X</span>
             </span>
           )}
         </div>

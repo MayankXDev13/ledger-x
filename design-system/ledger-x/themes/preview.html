@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ledger-X — 5 Theme Proposals</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  .wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+  }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 0 2px;
+  }
+  .toolbar h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .toolbar-sub {
+    font-size: 12px;
+    color: var(--muted-foreground);
+    margin-top: 2px;
+  }
+  .mode-switch {
+    display: inline-flex;
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .mode-btn {
+    border: 0;
+    background: transparent;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .mode-btn.active {
+    background: var(--card);
+    color: var(--foreground);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.12);
+  }
+  .theme-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .theme-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 12px);
+    padding: 13px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .theme-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .theme-meta h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .theme-meta .tag {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11px;
+    color: var(--muted-foreground);
+  }
+  .theme-desc {
+    margin: -6px 0 0;
+    font-size: 12px;
+    color: var(--muted-foreground);
+    line-height: 1.4;
+  }
+  .preview-pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 10px;
+  }
+  .mock {
+    border-radius: 10px;
+    padding: 10px 11px;
+    border: 1px solid var(--m-border);
+    background: var(--m-bg);
+    color: var(--m-fg);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .mock-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .mock-brand {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .mock-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    background: var(--m-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+  }
+  .mock-mode-pill {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--m-muted);
+  }
+  .mock-hero {
+    background: var(--m-card);
+    border: 1px solid var(--m-border);
+    border-radius: 9px;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .mock-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--m-muted);
+    font-weight: 600;
+  }
+  .mock-amt {
+    font-size: 20px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    margin-top: 2px;
+  }
+  .mock-cta {
+    background: var(--m-primary);
+    color: #ffffff;
+    border: 0;
+    border-radius: 8px;
+    padding: 7px 11px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .aging-bar {
+    display: flex;
+    height: 5px;
+    border-radius: 999px;
+    overflow: hidden;
+    gap: 2px;
+  }
+  .rows {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--m-border);
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--m-border);
+    font-size: 11.5px;
+    gap: 8px;
+  }
+  .row:last-child { border-bottom: 0; padding-bottom: 0; }
+  .row-left { display: flex; flex-direction: column; min-width: 0; }
+  .row-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row-meta { font-size: 10.5px; color: var(--m-muted); }
+  .row-val { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .swatch {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 7px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 10.5px;
+    color: var(--foreground);
+    background: var(--background);
+  }
+  .chip {
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    border: 1px solid rgba(128,128,128,0.35);
+    flex-shrink: 0;
+  }
+  .wrap[data-view="dark"] .mock.is-light { display: none; }
+  .wrap[data-view="light"] .mock.is-dark { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap" id="root" data-view="both">
+  <div class="toolbar">
+    <div>
+      <h2>Ledger-X Theme Proposals (5 Palettes · Dark OLED + Light Counter)</h2>
+      <div class="toolbar-sub">Every text/surface pair passes WCAG AA (&ge; 5.0:1) &middot; Money semantics preserved</div>
+    </div>
+    <div class="mode-switch" role="group" aria-label="Preview mode">
+      <button class="mode-btn active" data-mode="both">Both</button>
+      <button class="mode-btn" data-mode="dark">Dark</button>
+      <button class="mode-btn" data-mode="light">Light</button>
+    </div>
+  </div>
+
+  <div class="theme-list" id="themes"></div>
+</div>
+
+<script>
+const THEMES = [
+  {
+    id: "bahi-terracotta",
+    name: "1. Bahi Terracotta",
+    badge: "Refined Heritage · WCAG 5.2–18.6:1",
+    desc: "Warm Indian khata terracotta evolved from the current brand, with warmer stone parchment in light mode and deeper OLED charcoal at night.",
+    dark:  { bg: "#0C0A09", card: "#181412", border: "#2C2623", fg: "#FAF8F5", muted: "#A8A29E", primary: "#C2410C", brandText: "#FB923C", positive: "#34D399", danger: "#FB7185", aging0: "#78716C", aging1: "#FB7185", aging2: "#E11D48" },
+    light: { bg: "#FAF8F5", card: "#FFFFFF", border: "#E7E1D8", fg: "#1C1917", muted: "#57534E", primary: "#C2410C", brandText: "#C2410C", positive: "#047857", danger: "#BE123C", aging0: "#A8A29E", aging1: "#FB7185", aging2: "#BE123C" }
+  },
+  {
+    id: "sindoor-ledger",
+    name: "2. Sindoor Ledger",
+    badge: "Classic Red Khata · WCAG 5.5–19.2:1",
+    desc: "Authentic crimson cloth-bound bahi-khata identity paired with amber overdue warnings so brand red never collides with 60+ day alerts.",
+    dark:  { bg: "#0B0909", card: "#171212", border: "#2E2323", fg: "#FDFBF7", muted: "#B0A0A0", primary: "#B91C1C", brandText: "#F87171", positive: "#34D399", danger: "#FBBF24", aging0: "#7D6E6E", aging1: "#FBBF24", aging2: "#D97706" },
+    light: { bg: "#FDFBF7", card: "#FFFFFF", border: "#E9DED9", fg: "#1A1414", muted: "#5E5050", primary: "#B91C1C", brandText: "#B91C1C", positive: "#047857", danger: "#9A3412", aging0: "#A89B9B", aging1: "#D97706", aging2: "#9A3412" }
+  },
+  {
+    id: "kisan-brass",
+    name: "3. Kisan Brass",
+    badge: "Daylight Ochre · WCAG 5.4–18.4:1",
+    desc: "Warm brass-ochre gold and deep espresso charcoal inspired by merchant counter weights — crisp outdoors in sunlight and rich on OLED.",
+    dark:  { bg: "#0D0C0A", card: "#1A1815", border: "#2E2A22", fg: "#FAF8F2", muted: "#ACA699", primary: "#9A5B00", brandText: "#F59E0B", positive: "#34D399", danger: "#FB7185", aging0: "#787266", aging1: "#FB7185", aging2: "#E11D48" },
+    light: { bg: "#FAF8F2", card: "#FFFFFF", border: "#E5DFD0", fg: "#1C1A16", muted: "#5C5649", primary: "#9A5B00", brandText: "#9A5B00", positive: "#047857", danger: "#BE123C", aging0: "#A8A090", aging1: "#FB7185", aging2: "#BE123C" }
+  },
+  {
+    id: "chai-slate",
+    name: "4. Chai & Slate",
+    badge: "Calm Pine-Slate · WCAG 5.0–18.2:1",
+    desc: "Low-fatigue deep pine-petrol brand paired with bright leaf-green for received payments, built for calm evening tallying and statements.",
+    dark:  { bg: "#090C0D", card: "#13191B", border: "#243033", fg: "#F3F7F7", muted: "#99AEB0", primary: "#0F5E63", brandText: "#5EEAD4", positive: "#4ADE80", danger: "#FB7185", aging0: "#677D80", aging1: "#FB7185", aging2: "#E11D48" },
+    light: { bg: "#F6F8F7", card: "#FFFFFF", border: "#D9E3E2", fg: "#111A1B", muted: "#4B5D60", primary: "#0F5E63", brandText: "#0F5E63", positive: "#15803D", danger: "#BE123C", aging0: "#94A7AA", aging1: "#FB7185", aging2: "#BE123C" }
+  },
+  {
+    id: "midnight-ink",
+    name: "5. Midnight Ink",
+    badge: "High-Glare Cobalt · WCAG 5.5–18.8:1",
+    desc: "Fountain-pen ledger cobalt on crisp bond paper and midnight ink dark surfaces — maximum contrast on budget Android displays.",
+    dark:  { bg: "#090B10", card: "#121621", border: "#232B40", fg: "#F8FAFC", muted: "#94A3B8", primary: "#1D4ED8", brandText: "#60A5FA", positive: "#34D399", danger: "#FB7185", aging0: "#64748B", aging1: "#FB7185", aging2: "#E11D48" },
+    light: { bg: "#F7F9FC", card: "#FFFFFF", border: "#DCE4F0", fg: "#0F172A", muted: "#475569", primary: "#1D4ED8", brandText: "#1D4ED8", positive: "#047857", danger: "#BE123C", aging0: "#94A3B8", aging1: "#FB7185", aging2: "#BE123C" }
+  }
+];
+
+function renderMock(t, mode) {
+  const p = t[mode];
+  return `
+    <div class="mock is-${mode}" style="--m-bg:${p.bg};--m-card:${p.card};--m-border:${p.border};--m-fg:${p.fg};--m-muted:${p.muted};--m-primary:${p.primary};">
+      <div class="mock-bar">
+        <div class="mock-brand">
+          <span class="mock-dot">L</span>
+          <span>Ledger<span style="color:${p.brandText}">-X</span></span>
+        </div>
+        <span class="mock-mode-pill">${mode} mode</span>
+      </div>
+      <div class="mock-hero">
+        <div>
+          <div class="mock-label">Total outstanding</div>
+          <div class="mock-amt">₹48,250</div>
+        </div>
+        <div class="mock-cta">+ Record</div>
+      </div>
+      <div class="aging-bar">
+        <div style="flex:55;background:${p.aging0}"></div>
+        <div style="flex:27;background:${p.aging1}"></div>
+        <div style="flex:18;background:${p.aging2}"></div>
+      </div>
+      <div class="rows">
+        <div class="row">
+          <div class="row-left">
+            <span class="row-name">रमेश किराना · Ramesh Kirana</span>
+            <span class="row-meta">Payment received · UPI</span>
+          </div>
+          <span class="row-val" style="color:${p.positive}">− ₹2,400</span>
+        </div>
+        <div class="row">
+          <div class="row-left">
+            <span class="row-name">Sunita Tailors</span>
+            <span class="row-meta">Credit given · Oldest unpaid 14 days</span>
+          </div>
+          <span class="row-val">+ ₹1,850</span>
+        </div>
+        <div class="row">
+          <div class="row-left">
+            <span class="row-name">Arjun Repairs</span>
+            <span class="row-meta" style="color:${p.danger}">Oldest unpaid 68 days</span>
+          </div>
+          <span class="row-val" style="color:${p.danger}">₹6,200</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+const list = document.getElementById("themes");
+list.innerHTML = THEMES.map(t => `
+  <section class="theme-card">
+    <div class="theme-meta">
+      <h3>${t.name}</h3>
+      <span class="tag">${t.badge}</span>
+    </div>
+    <p class="theme-desc">${t.desc}</p>
+    <div class="preview-pair">
+      ${renderMock(t, "dark")}
+      ${renderMock(t, "light")}
+    </div>
+    <div class="swatches">
+      <span class="swatch"><span class="chip" style="background:${t.dark.primary}"></span>Fill ${t.dark.primary}</span>
+      <span class="swatch"><span class="chip" style="background:${t.dark.brandText}"></span>Brand ${t.dark.brandText}</span>
+      <span class="swatch"><span class="chip" style="background:${t.dark.positive}"></span>Paid ${t.dark.positive}</span>
+      <span class="swatch"><span class="chip" style="background:${t.dark.danger}"></span>60+ ${t.dark.danger}</span>
+      <span class="swatch"><span class="chip" style="background:${t.dark.bg}"></span>Dark ${t.dark.bg}</span>
+      <span class="swatch"><span class="chip" style="background:${t.light.bg}"></span>Light ${t.light.bg}</span>
+    </div>
+  </section>
+`).join("");
+
+document.querySelectorAll(".mode-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("root").setAttribute("data-view", btn.dataset.mode);
+  });
+});
+</script>
+</body>
+</html>

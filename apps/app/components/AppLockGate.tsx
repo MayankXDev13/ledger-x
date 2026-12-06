@@ -19,7 +19,8 @@ import {
 } from "@/lib/app-lock";
 import { isLocked, recordFailure } from "@/lib/app-lock-core";
 import { useAuth } from "@/hooks/useAuth";
-import { colors } from "@/lib/theme";
+import { useAppearance } from "@/lib/appearance-provider";
+import { BrandLogo } from "@/components/BrandLogo";
 import { announce } from "@/lib/announce";
 
 const AUTO_LOCK_MS = 60_000;
@@ -38,6 +39,7 @@ const AUTO_LOCK_MS = 60_000;
  */
 export function AppLockGate({ children }: { children: React.ReactNode }) {
   const { session, loading } = useAuth();
+  const { colors } = useAppearance();
   const [checking, setChecking] = useState(true);
   const [locked, setLocked] = useState(false);
   const [pin, setPin] = useState("");
@@ -184,20 +186,8 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
       }}
     >
       <View style={{ alignItems: "center", marginBottom: 28 }}>
-        <View
-          style={{
-            width: 64,
-            height: 64,
-            borderRadius: 20,
-            backgroundColor: "rgba(234, 88, 12, 0.10)",
-            borderWidth: 1,
-            borderColor: "rgba(234, 88, 12, 0.25)",
-            alignItems: "center",
-            justifyContent: "center",
-            marginBottom: 16,
-          }}
-        >
-          <Ionicons name="lock-closed" size={28} color={colors.brand} />
+        <View style={{ marginBottom: 16 }}>
+          <BrandLogo size={58} />
         </View>
         <Text style={{ color: colors.ink, fontSize: 20, fontWeight: "700" }}>
           Ledger-X is locked

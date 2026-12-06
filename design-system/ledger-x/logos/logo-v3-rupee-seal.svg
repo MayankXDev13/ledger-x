@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Ledger-X Logo V3 — Rupee Seal">
+  <defs>
+    <linearGradient id="lx-v3-bg" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C2410C"/>
+      <stop offset="100%" stop-color="#7C2D12"/>
+    </linearGradient>
+  </defs>
+  <!-- Merchant seal outer badge -->
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#lx-v3-bg)"/>
+  <!-- Inner stamped border -->
+  <rect x="9.5" y="9.5" width="45" height="45" rx="11" stroke="#FFEDD5" stroke-opacity="0.45" stroke-width="1.5"/>
+  <!-- Rupee top double bar -->
+  <path d="M19 20H45" stroke="#FFFFFF" stroke-width="3.75" stroke-linecap="round"/>
+  <path d="M19 27.5H40" stroke="#FED7AA" stroke-width="3.25" stroke-linecap="round"/>
+  <!-- Fused L-X ligature below rupee bars -->
+  <path d="M23 20V44H32" stroke="#FFFFFF" stroke-width="3.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M32 33L44 45" stroke="#FFFFFF" stroke-width="3.75" stroke-linecap="round"/>
+  <path d="M44 33L32 45" stroke="#FED7AA" stroke-width="3.75" stroke-linecap="round"/>
+</svg>

@@ -1,3 +1,22 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  --lx-bg: 12 10 9;
+  --lx-surface: 24 20 18;
+  --lx-surface-raised: 38 33 30;
+  --lx-line: 44 38 35;
+  --lx-ink: 250 248 245;
+  --lx-ink-muted: 168 162 158;
+  --lx-positive: 52 211 153;
+  --lx-danger: 225 29 72;
+  --lx-danger-text: 251 113 133;
+  --lx-aging-0: 120 113 108;
+  --lx-aging-1: 251 113 133;
+  --lx-aging-2: 225 29 72;
+  --lx-brand-primary: 234 88 12;
+  --lx-brand-primary-fill: 194 65 12;
+  --lx-brand-primary-text: 251 146 60;
+  --lx-brand-soft: 255 237 213;
+}

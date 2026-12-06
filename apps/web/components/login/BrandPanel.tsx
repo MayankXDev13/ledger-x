@@ -1,6 +1,6 @@
 "use client";
 
-import { TrendingUp } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 
 /**
  * The brand half of the sign-in screen.
@@ -13,9 +13,7 @@ export function BrandPanel() {
   return (
     <div className="hidden lg:flex lg:flex-col lg:w-1/2 bg-gradient-brand p-12 justify-between relative overflow-hidden">
       <div className="relative z-10 flex items-center gap-3">
-        <div className="w-10 h-10 bg-white/15 rounded-lg flex items-center justify-center">
-          <TrendingUp className="w-5 h-5 text-white font-bold" aria-hidden="true" />
-        </div>
+        <BrandLogo size={40} onBrandPanel className="shrink-0" />
         <span className="text-xl font-bold text-white tracking-tight">
           Ledger-X
         </span>

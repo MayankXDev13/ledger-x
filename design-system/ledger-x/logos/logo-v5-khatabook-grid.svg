@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Ledger-X Logo V5 — Khatabook Grid">
+  <!-- Minimal architectural mark — works equally well in mono/print -->
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="#C2410C"/>
+  <!-- Left ruled ledger rows -->
+  <rect x="13" y="16" width="14" height="4.5" rx="2.25" fill="#FFFFFF" fill-opacity="0.95"/>
+  <rect x="13" y="25.5" width="11" height="4.5" rx="2.25" fill="#FFEDD5" fill-opacity="0.72"/>
+  <rect x="13" y="35" width="14" height="4.5" rx="2.25" fill="#FFEDD5" fill-opacity="0.72"/>
+  <rect x="13" y="44.5" width="38" height="3.5" rx="1.75" fill="#FFFFFF" fill-opacity="0.95"/>
+  <!-- Vertical ledger divider -->
+  <rect x="30.5" y="15" width="2" height="26" rx="1" fill="#FFEDD5" fill-opacity="0.35"/>
+  <!-- Crisp geometric X in the balance column -->
+  <path d="M36.5 17.5L50 38.5" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M50 17.5L36.5 38.5" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+</svg>

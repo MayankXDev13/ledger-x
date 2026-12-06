@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Ledger-X Logo V4 — Flow Balance">
+  <defs>
+    <linearGradient id="lx-v4-up" x1="16" y1="44" x2="48" y2="16" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EA580C"/>
+      <stop offset="100%" stop-color="#FB923C"/>
+    </linearGradient>
+    <linearGradient id="lx-v4-down" x1="16" y1="18" x2="48" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FAFAFA"/>
+      <stop offset="100%" stop-color="#D6D3D1"/>
+    </linearGradient>
+  </defs>
+  <!-- Crisp rounded container -->
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="#171717" stroke="#262626" stroke-width="1.5"/>
+  <!-- Outgoing credit ribbon (top-left to bottom-right) -->
+  <path d="M18 19L45 46" stroke="url(#lx-v4-down)" stroke-width="5.5" stroke-linecap="round"/>
+  <!-- Center separation notch for woven depth -->
+  <circle cx="32" cy="32" r="5.5" fill="#171717"/>
+  <!-- Incoming payment ribbon with forward arrow head (bottom-left to top-right) -->
+  <path d="M18 46L45 19" stroke="url(#lx-v4-up)" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M35.5 18H46V28.5" stroke="#FB923C" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Ledger baseline bar -->
+  <path d="M16 51H48" stroke="#34D399" stroke-width="3" stroke-linecap="round"/>
+</svg>
