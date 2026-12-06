@@ -64,7 +64,7 @@ import { useExportTransactions } from "@/hooks/useDataPortability";
 
 import type { Customer, Transaction } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { formatCurrency } from "@/lib/format";
+import { formatBalance, formatCurrency } from "@/lib/format";
 import { avatarGradient } from "@/lib/avatar";
 import { balanceTone } from "@/lib/money";
 import { oldestUnpaidLabel } from "@/lib/labels";
@@ -150,7 +150,7 @@ export function CustomerDetailView() {
   return (
     <div className="flex flex-col min-h-screen">
       {/* Page content */}
-      <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto w-full space-y-6 pb-24 lg:pb-8">
+      <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto w-full space-y-6 pb-40 lg:pb-8">
         {/* Breadcrumb */}
         <Breadcrumb>
           <BreadcrumbList>
@@ -205,9 +205,9 @@ export function CustomerDetailView() {
               valueClass: "text-positive",
             },
             {
-              label: "Net Balance",
-              value: formatCurrency(balance),
-              valueClass: "text-foreground",
+              label: balance < 0 ? "Net Balance (Payable)" : "Net Balance",
+              value: formatBalance(balance),
+              valueClass: balance < 0 ? "text-positive" : "text-foreground",
             },
             {
               label: "Transactions",
@@ -354,8 +354,8 @@ export function CustomerDetailView() {
         </div>
       </div>
 
-      {/* Mobile sticky Add Transaction — the single primary below lg */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 p-4 bg-background/80 backdrop-blur-xl border-t border-border z-40 safe-area-bottom">
+      {/* Mobile sticky Add Transaction — positioned above MobileBottomNav so nav stays reachable */}
+      <div className="lg:hidden fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] left-0 right-0 px-4 py-3 bg-background/90 backdrop-blur-xl border-t border-border z-30">
         <Button
           className="w-full h-12 gap-2 bg-gradient-brand text-primary-foreground font-bold text-sm shadow-lg shadow-primary/20"
           onClick={openAddTransaction}
@@ -531,7 +531,7 @@ function InlineProfileHeader({
                     heroToneClass
                   )}
                 >
-                  {formatCurrency(balance)}
+                  {formatBalance(balance)}
                 </div>
                 {/* Direction is always stated in text, never by colour alone. */}
                 <span

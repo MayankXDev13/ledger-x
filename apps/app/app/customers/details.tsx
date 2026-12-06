@@ -262,7 +262,9 @@ export default function CustomerDetailsScreen() {
                     : styles.settled,
               ]}
             >
+              {Number(item.runningBalance) < 0 ? "-" : ""}
               {formatCurrency(Math.abs(Number(item.runningBalance || 0)))}
+              {Number(item.runningBalance) < 0 ? " (Advance)" : ""}
             </Text>
           )}
           {item.note ? <Text style={styles.entryNote}>{item.note}</Text> : null}
@@ -315,7 +317,13 @@ export default function CustomerDetailsScreen() {
 
         {/* Balance Card */}
         <View style={styles.balanceCard}>
-          <Text style={styles.balanceLabel}>Balance</Text>
+          <Text style={styles.balanceLabel}>
+            {balance.balance > 0
+              ? "Receivable (They owe you)"
+              : balance.balance < 0
+                ? "Advance · Payable (You owe)"
+                : "Balance (Settled)"}
+          </Text>
           <Text
             style={[
               styles.balanceAmount,
@@ -326,7 +334,7 @@ export default function CustomerDetailsScreen() {
                   : styles.settled,
             ]}
           >
-            ₹{Math.abs(balance.balance).toFixed(2)}
+            {balance.balance < 0 ? "-" : ""}₹{Math.abs(balance.balance).toFixed(2)}
           </Text>
 
           <View style={styles.balanceMeta}>

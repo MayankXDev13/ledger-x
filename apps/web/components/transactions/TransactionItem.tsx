@@ -15,7 +15,7 @@ import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import type { Transaction } from "@/lib/api";
 import { paymentMethodLabel } from "@/lib/payments";
-import { formatCurrency } from "@/lib/format";
+import { formatBalance, formatCurrency } from "@/lib/format";
 import { moneyPresentation, moneySurfaceClass, moneyTextClass } from "@/lib/money";
 
 interface TransactionItemProps {
@@ -102,10 +102,11 @@ export function TransactionItem({
                   "font-semibold tabular-nums",
                   transaction.runningBalance >= 0
                     ? "text-foreground"
-                    : "text-destructive",
+                    : "text-positive",
                 )}
               >
-                {formatCurrency(transaction.runningBalance)}
+                {formatBalance(transaction.runningBalance)}
+                {transaction.runningBalance < 0 ? " (Advance)" : ""}
               </span>
             </span>
           )}

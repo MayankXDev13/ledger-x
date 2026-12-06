@@ -113,7 +113,9 @@ export default function CustomersScreen() {
 
   const renderCustomer = ({ item }: { item: Customer }) => {
     const b = balances[item.id];
-    const hasBalance = !!b && b.outstanding > 0;
+    const outstanding = b?.outstanding ?? 0;
+    const isReceivable = outstanding > 0;
+    const isPayable = outstanding < 0;
     return (
       <Link href={`/customers/details?id=${item.id}`} asChild>
         <Pressable
@@ -123,7 +125,11 @@ export default function CustomersScreen() {
           className="flex-row items-center gap-3 border-b border-line py-3.5 active:opacity-80"
           accessibilityRole="button"
           accessibilityLabel={`${item.name}, ${item.phone}${
-            hasBalance ? `, ${b.ageDays ?? 0} days unpaid` : ""
+            isReceivable
+              ? `, ${b.ageDays ?? 0} days unpaid`
+              : isPayable
+                ? `, advance payable ${Math.abs(outstanding)}`
+                : ""
           }`}
         >
           <CustomerAvatar name={item.name} size={40} />
@@ -141,7 +147,7 @@ export default function CustomersScreen() {
               {item.phone}
             </Text>
           </View>
-          {hasBalance ? (
+          {isReceivable && b ? (
             <View className="w-[92px] items-end">
               <MoneyText value={b.outstanding} numberOfLines={1} />
               <Text
@@ -158,6 +164,13 @@ export default function CustomersScreen() {
                 ageDays={b.ageDays}
                 className="mt-2 w-[64px]"
               />
+            </View>
+          ) : isPayable && b ? (
+            <View className="w-[92px] items-end">
+              <MoneyText value={b.outstanding} tone="positive" numberOfLines={1} />
+              <Text className="mt-0.5 font-mukta text-[11px] text-ink-muted">
+                Advance
+              </Text>
             </View>
           ) : (
             <Text className="font-mukta text-[12px] text-ink-muted">Settled</Text>

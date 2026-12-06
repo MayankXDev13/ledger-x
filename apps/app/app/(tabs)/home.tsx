@@ -147,7 +147,11 @@ export default function DashboardScreen() {
       (sum, entry) => sum + (entry.type === "credit" ? entry.amount : -entry.amount),
       0,
     );
-  const totalReceivables = (analytics?.totalReceivables ?? 0) + pendingNet;
+  const totalReceivables = Math.max(
+    0,
+    (analytics?.totalReceivables ?? 0) + pendingNet,
+  );
+  const netBalance = (metrics?.totalBalance ?? 0) + pendingNet;
   const aging = analytics?.aging ?? { "0-30": 0, "31-60": 0, "60+": 0 };
   const maxTrend = Math.max(
     1,
@@ -278,7 +282,11 @@ export default function DashboardScreen() {
                 />
               </StatColumn>
               <StatColumn label="Net balance">
-                <MoneyText value={metrics?.totalBalance ?? 0} numberOfLines={1} />
+                <MoneyText
+                  value={netBalance}
+                  tone={netBalance < 0 ? "positive" : "default"}
+                  numberOfLines={1}
+                />
               </StatColumn>
             </View>
 

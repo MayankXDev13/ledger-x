@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { balanceTone, moneyPresentation, moneyTextClass, OVERDUE_AFTER_DAYS } from "./money";
-import { formatCurrency, formatCompactCurrency, formatMonthLabel } from "./format";
+import {
+  formatBalance,
+  formatCurrency,
+  formatCompactCurrency,
+  formatMonthLabel,
+} from "./format";
 
 describe("moneyPresentation", () => {
   test("credit given is neutral with a plus sign", () => {
@@ -56,6 +61,14 @@ describe("formatCurrency", () => {
 
   test("drops the sign so the caller controls direction", () => {
     expect(formatCurrency(-500)).toBe(formatCurrency(500));
+  });
+});
+
+describe("formatBalance", () => {
+  test("preserves minus sign for negative (advance/payable) balances", () => {
+    expect(formatBalance(-500)).toBe(`−${formatCurrency(500)}`);
+    expect(formatBalance(500)).toBe(formatCurrency(500));
+    expect(formatBalance(0)).toBe(formatCurrency(0));
   });
 });
 

@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 import { TrendingUp, TrendingDown, Scale, Hash } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatCurrency } from "@/lib/format";
+import { formatBalance, formatCurrency } from "@/lib/format";
 
 
 interface AnalyticsCardProps {
@@ -94,8 +94,8 @@ export function CustomerAnalyticsCards({
     },
     {
       label: "Net Balance",
-      value: formatCurrency(netBalance),
-      sub: netBalance >= 0 ? "Receivable" : "Payable",
+      value: formatBalance(netBalance),
+      sub: netBalance > 0 ? "Receivable" : netBalance < 0 ? "Payable" : "Settled",
       icon: Scale,
       iconClass:
         netBalance >= 0

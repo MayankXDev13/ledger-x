@@ -27,7 +27,7 @@ import {
 
 import { useStatement } from "@/hooks/useStatement";
 import { paymentMethodLabel } from "@/lib/payments";
-import { formatCurrency } from "@/lib/format";
+import { formatBalance, formatCurrency } from "@/lib/format";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -285,7 +285,8 @@ export function StatementView() {
                   Opening balance
                 </span>
                 <span className="text-xs font-semibold text-foreground tabular-nums">
-                  {formatCurrency(statement.openingBalance)}
+                  {formatBalance(statement.openingBalance)}
+                  {statement.openingBalance < 0 ? " (Advance)" : ""}
                 </span>
                 <span className="text-xs text-muted-foreground">
                   Total credit
@@ -303,7 +304,12 @@ export function StatementView() {
                   Closing balance
                 </span>
                 <span className="text-sm font-bold text-foreground tabular-nums">
-                  {formatCurrency(statement.closingBalance)}
+                  {formatBalance(statement.closingBalance)}
+                  {statement.closingBalance > 0
+                    ? " (Receivable)"
+                    : statement.closingBalance < 0
+                      ? " (Advance)"
+                      : " (Settled)"}
                 </span>
               </div>
             </div>
@@ -360,7 +366,7 @@ export function StatementView() {
                               : "—"}
                           </td>
                           <td className="px-3 py-2.5 text-right tabular-nums font-semibold text-foreground">
-                            {formatCurrency(entry.runningBalance)}
+                            {formatBalance(entry.runningBalance)}
                           </td>
                         </tr>
                       );

@@ -61,11 +61,11 @@ export function MobileBottomNav() {
   return (
     <>
       <nav
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-background/90 backdrop-blur-xl border-t border-border safe-area-bottom"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-background/95 backdrop-blur-xl border-t border-border safe-area-bottom"
         role="navigation"
         aria-label="Mobile navigation"
       >
-        <div className="flex items-center justify-around px-2 py-1.5">
+        <div className="flex h-16 items-center justify-around px-2">
           {items
             .filter((item) => !item.flag || isEnabled(item.flag))
             .map(({ href, icon: Icon, label, exact }) => {
