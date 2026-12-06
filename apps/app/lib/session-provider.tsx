@@ -16,6 +16,7 @@ import {
   type SessionUser,
 } from "@/lib/auth-session";
 import { clearAppLock } from "@/lib/app-lock";
+import { clearQueue } from "@/lib/offline-queue";
 
 export interface SessionValue {
   user: SessionUser | null;
@@ -50,8 +51,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (result.status === "authenticated") {
         setUser(result.user);
       } else if (result.status === "anonymous") {
-        // The session is gone, so the device-local lock goes with it.
+        // The session is gone, so device-local lock, offline queue, and cached data go with it.
         await clearAppLock();
+        await clearQueue().catch(() => undefined);
+        queryClient.clear();
         setUser(null);
       }
       // "unreachable" keeps the current session: a dropped connection must
@@ -61,7 +64,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [queryClient]);
 
   /**
    * Takes over the user returned by the Google flow. The session is
@@ -71,13 +74,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const completeSignIn = useCallback((next: SessionUser) => {
     setUser(next);
     setLoading(false);
-  }, []);
+  }, [queryClient]);
 
   const signOut = useCallback(async () => {
     await signOutSession();
-    // The lock belongs to the session: the PIN, the lock flag and the
-    // attempt state are removed, so a signed-out app never asks for a PIN.
+    // The lock and offline queue belong to the session: clear both so a
+    // signed-out or switched account never replays or views prior user data.
     await clearAppLock();
+    await clearQueue().catch(() => undefined);
     queryClient.clear();
     setUser(null);
   }, [queryClient]);

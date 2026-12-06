@@ -31,8 +31,10 @@ import {
   listAll,
   outstandingCount,
   processQueue,
+  pruneSynced,
   retryItem,
 } from "@/lib/offline-queue";
+import { useSession } from "@/lib/session-provider";
 import {
   customersApi,
   transactionsApi,
@@ -122,13 +124,15 @@ const OfflineQueueContext = createContext<OfflineQueueValue | null>(null);
  * rejection as well — otherwise the user is told the entry was recorded when
  * the server never accepted it.
  */
-async function assertAccepted(itemId: string): Promise<void> {
-  const rejection = submissionRejection(await listAll(), itemId);
+async function assertAccepted(itemId: string, userId: string): Promise<void> {
+  const rejection = submissionRejection(await listAll(userId), itemId);
   if (rejection) throw new Error(rejection);
 }
 
 export function OfflineQueueProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
+  const { user } = useSession();
+  const userId = user?.id ?? null;
   const { isOnline, appState } = useConnectivity();
   const [items, setItems] = useState<QueueItem[]>([]);
   const [outstanding, setOutstanding] = useState(0);
@@ -137,19 +141,27 @@ export function OfflineQueueProvider({ children }: { children: ReactNode }) {
   const replayGuard = useRef(createReplayGuard()).current;
 
   const reload = useCallback(async () => {
-    const [all, count] = await Promise.all([listAll(), outstandingCount()]);
+    if (!userId) {
+      setItems([]);
+      setOutstanding(0);
+      return;
+    }
+    const [all, count] = await Promise.all([
+      listAll(userId),
+      outstandingCount(userId),
+    ]);
     setItems(all);
     setOutstanding(count);
-  }, []);
+  }, [userId]);
 
   const sync = useCallback(async () => {
+    if (!userId) return 0;
     // One in-flight replay for the whole app: a second call is ignored
     // rather than racing the first one over the same FIFO rows.
     const accepted = await replayGuard.run(async () => {
       setSyncing(true);
       try {
-        const count = await processQueue(execute);
-        await reload();
+        const count = await processQueue(execute, userId);
         if (count > 0) {
           setLastSyncedAt(new Date().toISOString());
           await Promise.all([
@@ -159,26 +171,37 @@ export function OfflineQueueProvider({ children }: { children: ReactNode }) {
             queryClient.invalidateQueries({ queryKey: collectionKeys.all }),
             queryClient.invalidateQueries({ queryKey: statementKeys.all }),
           ]);
+          // Prune synced rows after active queries have refetched so synced
+          // entries never accumulate, double-count totals, or resurrect deleted rows.
+          await pruneSynced(userId);
         }
+        await reload();
         return count;
       } finally {
         setSyncing(false);
       }
     });
     return accepted ?? 0;
-  }, [reload, queryClient]);
+  }, [userId, reload, queryClient]);
 
-  // Replay on connectivity change and on app foreground.
+  // Replay on connectivity change, sign-in, and app foreground.
   useEffect(() => {
-    if (isOnline && appState === "active") {
+    if (userId && isOnline && appState === "active") {
       sync();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOnline, appState]);
+  }, [userId, isOnline, appState]);
 
   useEffect(() => {
-    initQueue().then(reload);
-  }, [reload]);
+    if (!userId) {
+      setItems([]);
+      setOutstanding(0);
+      return;
+    }
+    initQueue()
+      .then(() => pruneSynced(userId))
+      .then(reload);
+  }, [userId, reload]);
 
   /** Queue a customer creation; returns the device UUID used as the id. */
   /**
@@ -196,15 +219,16 @@ export function OfflineQueueProvider({ children }: { children: ReactNode }) {
    */
   const queueCustomer = useCallback(
     async (data: { name: string; phone: string }): Promise<string> => {
-      const item = await enqueue("customer.create", data);
+      if (!userId) throw new Error("Sign in required to save a customer");
+      const item = await enqueue("customer.create", data, undefined, userId);
       await reload();
       if (isOnline) {
         await sync();
-        await assertAccepted(item.id);
+        await assertAccepted(item.id, userId);
       }
       return item.id;
     },
-    [reload, sync, isOnline],
+    [userId, reload, sync, isOnline],
   );
 
   /**
@@ -215,13 +239,19 @@ export function OfflineQueueProvider({ children }: { children: ReactNode }) {
    */
   const queueTransaction = useCallback(
     async (data: OfflineWriteInput): Promise<string> => {
-      const item = await enqueue("transaction.create", {
-        amount: data.amount,
-        customerId: data.customerId,
-        type: data.type,
-        paymentMethod: data.paymentMethod ?? null,
-        note: data.note,
-      });
+      if (!userId) throw new Error("Sign in required to save a transaction");
+      const item = await enqueue(
+        "transaction.create",
+        {
+          amount: data.amount,
+          customerId: data.customerId,
+          type: data.type,
+          paymentMethod: data.paymentMethod ?? null,
+          note: data.note,
+        },
+        undefined,
+        userId,
+      );
       await reload();
 
       // Optimistically patch transaction lists immediately (deduplicated by id
@@ -260,7 +290,7 @@ export function OfflineQueueProvider({ children }: { children: ReactNode }) {
         const syncStartedAt = Date.now();
 
         await sync();
-        await assertAccepted(item.id);
+        await assertAccepted(item.id, userId);
 
         // Patch only inactive aggregate caches that `sync()` did not refetch
         // (active queries already hold the fresh server response, and offline
@@ -294,24 +324,26 @@ export function OfflineQueueProvider({ children }: { children: ReactNode }) {
       }
       return item.id;
     },
-    [reload, sync, isOnline, queryClient],
+    [userId, reload, sync, isOnline, queryClient],
   );
 
   const retry = useCallback(
     async (id: string) => {
-      await retryItem(id);
+      if (!userId) return;
+      await retryItem(id, userId);
       await reload();
       await sync();
     },
-    [reload, sync],
+    [userId, reload, sync],
   );
 
   const discard = useCallback(
     async (id: string) => {
-      await discardItem(id);
+      if (!userId) return;
+      await discardItem(id, userId);
       await reload();
     },
-    [reload],
+    [userId, reload],
   );
 
   /** Queued writes the server has not accepted yet. */

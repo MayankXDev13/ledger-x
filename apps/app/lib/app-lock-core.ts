@@ -80,4 +80,30 @@ export function shouldRelock(
   return nowMs - backgroundedAtMs >= config.autoLockMs;
 }
 
+/**
+ * Computes the next backgrounded-at timestamp across AppState transitions.
+ *
+ * On iOS, resuming fires `background -> inactive -> active`. Only entering
+ * `background` records a timestamp (and never overwrites an existing one), so
+ * the transient `inactive` event on resume cannot reset the auto-lock clock.
+ */
+export function nextBackgroundedAt(
+  current: number | null,
+  nextState: string,
+  nowMs: number,
+): { next: number | null; shouldCheckRelock: boolean; elapsedSince: number | null } {
+  if (nextState === "active") {
+    return { next: null, shouldCheckRelock: current !== null, elapsedSince: current };
+  }
+  if (nextState === "background") {
+    return {
+      next: current === null ? nowMs : current,
+      shouldCheckRelock: false,
+      elapsedSince: null,
+    };
+  }
+  // Transient states like iOS "inactive" preserve whatever timestamp was recorded.
+  return { next: current, shouldCheckRelock: false, elapsedSince: null };
+}
+
 export { MAX_SALT_ASCII };

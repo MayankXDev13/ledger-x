@@ -28,6 +28,7 @@ function getDb(): Promise<SQLite.SQLiteDatabase> {
         PRAGMA journal_mode = WAL;
         CREATE TABLE IF NOT EXISTS offline_queue (
           id TEXT PRIMARY KEY NOT NULL,
+          user_id TEXT,
           kind TEXT NOT NULL,
           status TEXT NOT NULL DEFAULT 'pending',
           seq INTEGER NOT NULL,
@@ -40,6 +41,16 @@ function getDb(): Promise<SQLite.SQLiteDatabase> {
         CREATE INDEX IF NOT EXISTS offline_queue_status_seq
           ON offline_queue (status, seq);
       `);
+      // Migrate databases created before user_id scoping existed.
+      const columns = await db.getAllAsync<{ name: string }>(
+        "PRAGMA table_info(offline_queue)",
+      );
+      if (!columns.some((col) => col.name === "user_id")) {
+        await db.execAsync("ALTER TABLE offline_queue ADD COLUMN user_id TEXT");
+      }
+      await db.execAsync(
+        "CREATE INDEX IF NOT EXISTS offline_queue_user_status_seq ON offline_queue (user_id, status, seq)",
+      );
       return db;
     });
   }
@@ -79,21 +90,15 @@ export async function enqueue(
   kind: QueueKind,
   payload: Record<string, unknown>,
   id?: string,
+  userId?: string,
 ): Promise<QueueItem> {
   const db = await getDb();
   const itemId = id ?? (await newId());
 
-  const existing = await db.getFirstAsync<{
-    id: string;
-    kind: string;
-    status: string;
-    seq: number;
-    payload: string;
-    created_at: string;
-    synced_at: string | null;
-    attempts: number;
-    last_error: string | null;
-  }>("SELECT * FROM offline_queue WHERE id = ? LIMIT 1", [itemId]);
+  const existing = await db.getFirstAsync<Parameters<typeof rowToItem>[0]>(
+    "SELECT * FROM offline_queue WHERE id = ? LIMIT 1",
+    [itemId],
+  );
 
   if (existing && isDuplicate([rowToItem(existing)], itemId)) {
     return rowToItem(existing);
@@ -101,11 +106,12 @@ export async function enqueue(
 
   await db.runAsync(
     `INSERT OR IGNORE INTO offline_queue
-       (id, kind, status, seq, payload, created_at)
-     VALUES (?, ?, 'pending',
+       (id, user_id, kind, status, seq, payload, created_at)
+     VALUES (?, ?, ?, 'pending',
        COALESCE((SELECT MAX(seq) FROM offline_queue), 0) + 1, ?, ?)`,
     [
       itemId,
+      userId ?? null,
       kind,
       // The device id travels with the payload so the server can deduplicate
       // a replay instead of creating the record a second time.
@@ -120,28 +126,43 @@ export async function enqueue(
   return rowToItem(row!);
 }
 
-export async function listAll(): Promise<QueueItem[]> {
+export async function listAll(userId?: string): Promise<QueueItem[]> {
   const db = await getDb();
-  const rows = await db.getAllAsync<Parameters<typeof rowToItem>[0]>(
-    "SELECT * FROM offline_queue ORDER BY seq ASC",
-  );
+  const rows = userId
+    ? await db.getAllAsync<Parameters<typeof rowToItem>[0]>(
+        "SELECT * FROM offline_queue WHERE user_id = ? ORDER BY seq ASC",
+        [userId],
+      )
+    : await db.getAllAsync<Parameters<typeof rowToItem>[0]>(
+        "SELECT * FROM offline_queue ORDER BY seq ASC",
+      );
   return rows.map(rowToItem);
 }
 
-export async function pendingCount(): Promise<number> {
+export async function pendingCount(userId?: string): Promise<number> {
   const db = await getDb();
-  const row = await db.getFirstAsync<{ count: number }>(
-    "SELECT COUNT(*) as count FROM offline_queue WHERE status = 'pending'",
-  );
+  const row = userId
+    ? await db.getFirstAsync<{ count: number }>(
+        "SELECT COUNT(*) as count FROM offline_queue WHERE user_id = ? AND status = 'pending'",
+        [userId],
+      )
+    : await db.getFirstAsync<{ count: number }>(
+        "SELECT COUNT(*) as count FROM offline_queue WHERE status = 'pending'",
+      );
   return row?.count ?? 0;
 }
 
 /** Items still queued (pending or failed) — used for the pending indicator. */
-export async function outstandingCount(): Promise<number> {
+export async function outstandingCount(userId?: string): Promise<number> {
   const db = await getDb();
-  const row = await db.getFirstAsync<{ count: number }>(
-    "SELECT COUNT(*) as count FROM offline_queue WHERE status != 'synced'",
-  );
+  const row = userId
+    ? await db.getFirstAsync<{ count: number }>(
+        "SELECT COUNT(*) as count FROM offline_queue WHERE user_id = ? AND status != 'synced'",
+        [userId],
+      )
+    : await db.getFirstAsync<{ count: number }>(
+        "SELECT COUNT(*) as count FROM offline_queue WHERE status != 'synced'",
+      );
   return row?.count ?? 0;
 }
 
@@ -166,18 +187,55 @@ async function writeOutcome(outcome: ProcessOutcome): Promise<void> {
 }
 
 /** A user-facing retry of a failed item: back to pending for the next replay. */
-export async function retryItem(id: string): Promise<void> {
+export async function retryItem(id: string, userId?: string): Promise<void> {
   const db = await getDb();
-  await db.runAsync(
-    "UPDATE offline_queue SET status = 'pending', last_error = NULL WHERE id = ?",
-    [id],
-  );
+  if (userId) {
+    await db.runAsync(
+      "UPDATE offline_queue SET status = 'pending', last_error = NULL WHERE id = ? AND user_id = ?",
+      [id, userId],
+    );
+  } else {
+    await db.runAsync(
+      "UPDATE offline_queue SET status = 'pending', last_error = NULL WHERE id = ?",
+      [id],
+    );
+  }
 }
 
 /** Discard a failed item; the write is abandoned, never silently dropped. */
-export async function discardItem(id: string): Promise<void> {
+export async function discardItem(id: string, userId?: string): Promise<void> {
   const db = await getDb();
-  await db.runAsync("DELETE FROM offline_queue WHERE id = ?", [id]);
+  if (userId) {
+    await db.runAsync("DELETE FROM offline_queue WHERE id = ? AND user_id = ?", [
+      id,
+      userId,
+    ]);
+  } else {
+    await db.runAsync("DELETE FROM offline_queue WHERE id = ?", [id]);
+  }
+}
+
+/** Remove already-synced rows so they never accumulate or double-count UI lists. */
+export async function pruneSynced(userId?: string): Promise<void> {
+  const db = await getDb();
+  if (userId) {
+    await db.runAsync(
+      "DELETE FROM offline_queue WHERE status = 'synced' AND (user_id = ? OR user_id IS NULL)",
+      [userId],
+    );
+  } else {
+    await db.runAsync("DELETE FROM offline_queue WHERE status = 'synced'");
+  }
+}
+
+/** Purge queued writes on sign-out, account deletion, or anonymous transition. */
+export async function clearQueue(userId?: string): Promise<void> {
+  const db = await getDb();
+  if (userId) {
+    await db.runAsync("DELETE FROM offline_queue WHERE user_id = ?", [userId]);
+  } else {
+    await db.runAsync("DELETE FROM offline_queue");
+  }
 }
 
 export type Executor = (
@@ -190,11 +248,19 @@ export type Executor = (
  * created in the same offline session therefore replays after that customer.
  * Returns the number of items accepted by the server.
  */
-export async function processQueue(executor: Executor): Promise<number> {
+export async function processQueue(
+  executor: Executor,
+  userId?: string,
+): Promise<number> {
   const db = await getDb();
-  const rows = await db.getAllAsync<Parameters<typeof rowToItem>[0]>(
-    "SELECT * FROM offline_queue WHERE status = 'pending' ORDER BY seq ASC",
-  );
+  const rows = userId
+    ? await db.getAllAsync<Parameters<typeof rowToItem>[0]>(
+        "SELECT * FROM offline_queue WHERE user_id = ? AND status = 'pending' ORDER BY seq ASC",
+        [userId],
+      )
+    : await db.getAllAsync<Parameters<typeof rowToItem>[0]>(
+        "SELECT * FROM offline_queue WHERE status = 'pending' ORDER BY seq ASC",
+      );
   const items = rows.map(rowToItem);
   let accepted = 0;
 

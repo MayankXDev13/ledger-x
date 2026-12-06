@@ -79,20 +79,9 @@ export default function LedgerScreen() {
     [customers],
   );
 
-  const counts = useMemo(
-    () => ({
-      all: entries.length,
-      credit: entries.filter((entry) => entry.type === "credit").length,
-      debit: entries.filter((entry) => entry.type === "debit").length,
-    }),
-    [entries],
-  );
-
   /**
    * Entries recorded offline are queued locally, so they are merged into the
-   * list here instead of waiting for the server. A queued entry stays in the
-   * list until the server list holds it under the same id, so an entry that
-   * was just synced does not blink out before the list is refetched.
+   * list here instead of waiting for the server.
    */
   const visibleEntries = useMemo(() => {
     const serverIds = entries.map((entry) => entry.id);
@@ -113,6 +102,15 @@ export default function LedgerScreen() {
         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
   }, [entries, queuedEntries]);
+
+  const counts = useMemo(
+    () => ({
+      all: visibleEntries.length,
+      credit: visibleEntries.filter((entry) => entry.type === "credit").length,
+      debit: visibleEntries.filter((entry) => entry.type === "debit").length,
+    }),
+    [visibleEntries],
+  );
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -196,7 +194,8 @@ export default function LedgerScreen() {
             Ledger
           </Text>
           <Text className="font-plex text-[11px] uppercase tracking-[1.2px] text-ink-muted">
-            {entries.length} {entries.length === 1 ? "entry" : "entries"}
+            {visibleEntries.length}{" "}
+            {visibleEntries.length === 1 ? "entry" : "entries"}
           </Text>
         </View>
         <Text className="mt-0.5 font-mukta text-[12px] text-ink-muted">

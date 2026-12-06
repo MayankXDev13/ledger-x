@@ -17,7 +17,12 @@ import {
   saveAttemptState,
   verifyPin,
 } from "@/lib/app-lock";
-import { isLocked, recordFailure } from "@/lib/app-lock-core";
+import {
+  isLocked,
+  nextBackgroundedAt,
+  recordFailure,
+  shouldRelock,
+} from "@/lib/app-lock-core";
 import { useAuth } from "@/hooks/useAuth";
 import { useAppearance } from "@/lib/appearance-provider";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -109,21 +114,21 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   // Auto-lock on background past the timer.
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") {
-        const bgAt = backgroundedAt.current;
-        backgroundedAt.current = null;
-        if (bgAt !== null && Date.now() - bgAt >= AUTO_LOCK_MS) {
-          isLockEnabled().then((enabled) => {
-            // A signed-out app has no lock to return to.
-            if (enabled && sessionRef.current) {
-              setLocked(true);
-              setPin("");
-              setError(null);
-            }
-          });
-        }
-      } else if (state === "background" || state === "inactive") {
-        backgroundedAt.current = Date.now();
+      const now = Date.now();
+      const transition = nextBackgroundedAt(backgroundedAt.current, state, now);
+      backgroundedAt.current = transition.next;
+      if (
+        transition.shouldCheckRelock &&
+        shouldRelock(transition.elapsedSince, now, { autoLockMs: AUTO_LOCK_MS })
+      ) {
+        isLockEnabled().then((enabled) => {
+          // A signed-out app has no lock to return to.
+          if (enabled && sessionRef.current) {
+            setLocked(true);
+            setPin("");
+            setError(null);
+          }
+        });
       }
     });
 
