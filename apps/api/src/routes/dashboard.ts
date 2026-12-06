@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gte, isNull, sql } from "drizzle-orm";
 import { customers, transactions } from "../db/schema";
 import { agingBuckets, computeReceivables } from "../lib/receivables";
 import type { AppEnv } from "../types/hono";
@@ -54,10 +54,12 @@ dashboardApp.get("/metrics", async (ctx) => {
           `,
         })
         .from(transactions)
+        .innerJoin(customers, eq(transactions.customerId, customers.id))
         .where(
           and(
             eq(transactions.userId, user.id),
             isNull(transactions.deletedAt),
+            isNull(customers.deletedAt),
           ),
         ),
 
@@ -89,10 +91,12 @@ dashboardApp.get("/metrics", async (ctx) => {
           `,
         })
         .from(transactions)
+        .innerJoin(customers, eq(transactions.customerId, customers.id))
         .where(
           and(
             eq(transactions.userId, user.id),
             isNull(transactions.deletedAt),
+            isNull(customers.deletedAt),
             gte(transactions.createdAt, startOfMonth),
           ),
         ),
@@ -119,12 +123,14 @@ dashboardApp.get("/recent-transactions", async (ctx) => {
 
   const data = await withDb(ctx, (db) =>
     db
-      .select()
+      .select(getTableColumns(transactions))
       .from(transactions)
+      .innerJoin(customers, eq(transactions.customerId, customers.id))
       .where(
         and(
           eq(transactions.userId, user.id),
           isNull(transactions.deletedAt),
+          isNull(customers.deletedAt),
         ),
       )
       .orderBy(desc(transactions.createdAt))
@@ -162,12 +168,21 @@ dashboardApp.get("/analytics", async (ctx) => {
         createdAt: transactions.createdAt,
       })
       .from(transactions)
+      .innerJoin(customers, eq(transactions.customerId, customers.id))
       .where(
-        and(eq(transactions.userId, user.id), isNull(transactions.deletedAt)),
+        and(
+          eq(transactions.userId, user.id),
+          isNull(transactions.deletedAt),
+          isNull(customers.deletedAt),
+        ),
       );
 
     return [customerRows, entries] as const;
   });
+
+  const names = new Map(customerRows.map((row) => [row.id, row.name]));
+  // Defense-in-depth: ignore transactions whose customer is not in the active set.
+  const activeEntries = entries.filter((entry) => names.has(entry.customerId));
 
   const now = new Date();
   const keys: string[] = [];
@@ -184,7 +199,7 @@ dashboardApp.get("/analytics", async (ctx) => {
   const trend = keys.map((month) => ({ month, credit: 0, debit: 0 }));
   const monthIndex = new Map(keys.map((key, index) => [key, index]));
 
-  for (const entry of entries) {
+  for (const entry of activeEntries) {
     const index = monthIndex.get(monthKey(new Date(entry.createdAt)));
     if (index === undefined) continue;
 
@@ -192,8 +207,7 @@ dashboardApp.get("/analytics", async (ctx) => {
     else trend[index].debit += entry.amount;
   }
 
-  const receivables = computeReceivables(entries);
-  const names = new Map(customerRows.map((row) => [row.id, row.name]));
+  const receivables = computeReceivables(activeEntries);
 
   const topDebtors = [...receivables.values()]
     .filter((receivable) => receivable.balance > 0)

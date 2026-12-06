@@ -14,7 +14,6 @@ import {
   customers,
   transactions,
 } from "../db/schema";
-import type { Db } from "../db";
 import type { AppEnv } from "../types/hono";
 import {
   createTransactionSchema,
@@ -35,20 +34,13 @@ function transactionNotFound() {
   return new ApiError(404, "Transaction not found");
 }
 
-async function findOwnedTransaction(db: Db, userId: string, id: string) {
-  const [transaction] = await db
-    .select({ id: transactions.id })
-    .from(transactions)
-    .where(
-      and(
-        eq(transactions.id, id),
-        eq(transactions.userId, userId),
-        isNull(transactions.deletedAt),
-      ),
-    )
-    .limit(1);
-
-  return transaction;
+function activeCustomerExists(userId: string) {
+  return sql`EXISTS (
+    SELECT 1 FROM ${customers}
+    WHERE ${customers.id} = ${transactions.customerId}
+      AND ${customers.userId} = ${userId}
+      AND ${customers.deletedAt} IS NULL
+  )`;
 }
 
 // GET /transactions/customers/:id/transactions
@@ -75,6 +67,7 @@ transactionsApp.get("/customers/:id/transactions", async (ctx) => {
       eq(transactions.customerId, id),
       eq(transactions.userId, user.id),
       isNull(transactions.deletedAt),
+      isNull(customers.deletedAt),
     ];
 
     if (start) {
@@ -98,6 +91,7 @@ transactionsApp.get("/customers/:id/transactions", async (ctx) => {
             runningBalance: sql<number>`SUM(${signedAmount}) OVER (ORDER BY ${transactions.createdAt} ASC, ${transactions.id} ASC)`,
           })
           .from(transactions)
+          .innerJoin(customers, eq(transactions.customerId, customers.id))
           .where(and(...filters))
           .orderBy(desc(transactions.createdAt), desc(transactions.id))
           .limit(pageSize)
@@ -108,6 +102,7 @@ transactionsApp.get("/customers/:id/transactions", async (ctx) => {
             total: count(),
           })
           .from(transactions)
+          .innerJoin(customers, eq(transactions.customerId, customers.id))
           .where(and(...filters)),
 
         // Whole-customer aggregates over the same filters — no LIMIT/OFFSET,
@@ -118,6 +113,7 @@ transactionsApp.get("/customers/:id/transactions", async (ctx) => {
             totalDebit: sql<number>`COALESCE(SUM(CASE WHEN ${transactions.type} = 'debit' THEN ${transactions.amount} ELSE 0 END), 0)`,
           })
           .from(transactions)
+          .innerJoin(customers, eq(transactions.customerId, customers.id))
           .where(and(...filters)),
 
         db
@@ -125,6 +121,7 @@ transactionsApp.get("/customers/:id/transactions", async (ctx) => {
             totalAmount: sql<number>`COALESCE(SUM(${transactions.amount}), 0)`,
           })
           .from(transactions)
+          .innerJoin(customers, eq(transactions.customerId, customers.id))
           .where(and(...filters)),
       ]);
 
@@ -159,13 +156,15 @@ transactionsApp.get("/:id", async (ctx) => {
 
   const data = await withDb(ctx, (db) =>
     db
-      .select()
+      .select(getTableColumns(transactions))
       .from(transactions)
+      .innerJoin(customers, eq(transactions.customerId, customers.id))
       .where(
         and(
           eq(transactions.id, id),
           eq(transactions.userId, user.id),
           isNull(transactions.deletedAt),
+          isNull(customers.deletedAt),
         ),
       )
       .limit(1),
@@ -284,6 +283,7 @@ transactionsApp.put("/:id", async (ctx) => {
           eq(transactions.id, id),
           eq(transactions.userId, user.id),
           isNull(transactions.deletedAt),
+          activeCustomerExists(user.id),
         ),
       )
       .returning();
@@ -311,6 +311,7 @@ transactionsApp.delete("/:id", async (ctx) => {
           eq(transactions.id, id),
           eq(transactions.userId, user.id),
           isNull(transactions.deletedAt),
+          activeCustomerExists(user.id),
         ),
       )
       .returning({ id: transactions.id }),

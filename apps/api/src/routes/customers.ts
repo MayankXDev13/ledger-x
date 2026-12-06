@@ -50,8 +50,13 @@ customersApp.get("/balances", async (ctx) => {
         createdAt: transactions.createdAt,
       })
       .from(transactions)
+      .innerJoin(customers, eq(transactions.customerId, customers.id))
       .where(
-        and(eq(transactions.userId, user.id), isNull(transactions.deletedAt)),
+        and(
+          eq(transactions.userId, user.id),
+          isNull(transactions.deletedAt),
+          isNull(customers.deletedAt),
+        ),
       );
 
     return [customerRows, entryRows] as const;
@@ -212,27 +217,48 @@ customersApp.put("/:id", async (ctx) => {
   return ctx.json(updated);
 });
 
-// DELETE /customers/:id - Soft delete
+// DELETE /customers/:id - Soft delete customer and cascade soft-delete to their transactions
 customersApp.delete("/:id", async (ctx) => {
   const { id } = ctx.req.param();
   const user = ctx.get("user");
   const { withDb } = ctx.get("deps");
 
   const deleted = await withDb(ctx, (db) =>
-    db
-      .update(customers)
-      .set({
-        deletedAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(customers.id, id),
-          eq(customers.userId, user.id),
-          isNull(customers.deletedAt),
-        ),
-      )
-      .returning({ id: customers.id }),
+    db.transaction(async (tx) => {
+      const now = new Date();
+      const rows = await tx
+        .update(customers)
+        .set({
+          deletedAt: now,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(customers.id, id),
+            eq(customers.userId, user.id),
+            isNull(customers.deletedAt),
+          ),
+        )
+        .returning({ id: customers.id });
+
+      if (rows.length === 0) return rows;
+
+      await tx
+        .update(transactions)
+        .set({
+          deletedAt: now,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(transactions.customerId, id),
+            eq(transactions.userId, user.id),
+            isNull(transactions.deletedAt),
+          ),
+        );
+
+      return rows;
+    }),
   );
 
   if (deleted.length === 0) {

@@ -21,6 +21,7 @@ export class FakeDb {
   insertCalls = 0;
   updateCalls = 0;
   deleteCalls = 0;
+  transactionCalls = 0;
 
   queueSelect(...rows: Row[]) {
     this.selectResults.push(rows);
@@ -95,6 +96,11 @@ export class FakeDb {
   delete() {
     this.deleteCalls += 1;
     return new DeleteChain(this);
+  }
+
+  async transaction<T>(fn: (tx: FakeDb) => Promise<T>): Promise<T> {
+    this.transactionCalls += 1;
+    return fn(this);
   }
 }
 
