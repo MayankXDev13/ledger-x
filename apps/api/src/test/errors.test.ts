@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { isUniqueViolation } from "../lib/errors";
 import { FakeDb, authHeaders, fakeWithDb, makeTestApp, requestApp } from "./helpers";
 
 describe("error envelope", () => {
@@ -32,7 +33,7 @@ describe("error envelope", () => {
 
     const response = await requestApp(
       makeTestApp({ withDb: fakeWithDb(db) }),
-      "/customers/customer-1",
+      "/customers/11111111-1111-4111-8111-111111111111",
       { headers: authHeaders() },
     );
 
@@ -53,5 +54,31 @@ describe("error envelope", () => {
     expect(JSON.parse(text)).toEqual({ error: "Internal server error" });
     expect(text).not.toContain("postgres://");
     expect(text).not.toContain("password");
+  });
+
+  it("detects Postgres unique violation both directly and inside DrizzleQueryError.cause (H1)", () => {
+    expect(isUniqueViolation({ code: "23505" })).toBe(true);
+    expect(
+      isUniqueViolation(
+        Object.assign(new Error("Failed query"), { cause: { code: "23505" } }),
+      ),
+    ).toBe(true);
+    expect(isUniqueViolation({ cause: { code: "22P02" } })).toBe(false);
+    expect(isUniqueViolation(null)).toBe(false);
+  });
+
+  it("rejects non-UUID path and query IDs with 400 (H6)", async () => {
+    for (const url of [
+      "/customers/not-a-uuid",
+      "/transactions/not-a-uuid",
+      "/transactions/customers/not-a-uuid/transactions",
+      "/statements/customers/not-a-uuid",
+      "/exports/transactions.csv?customerId=not-a-uuid",
+    ]) {
+      const response = await requestApp(makeTestApp(), url, {
+        headers: authHeaders(),
+      });
+      expect(response.status).toBe(400);
+    }
   });
 });

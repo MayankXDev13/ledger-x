@@ -1,7 +1,12 @@
 import { Hono } from "hono";
 import { and, eq, isNull } from "drizzle-orm";
 import { customers, transactions } from "../db/schema";
-import { parseQuery, statementQuerySchema } from "../validators";
+import {
+  assertUuid,
+  parseEndDate,
+  parseQuery,
+  statementQuerySchema,
+} from "../validators";
 import { validationResponse, ApiError } from "../lib/errors";
 import type { AppEnv } from "../types/hono";
 
@@ -13,7 +18,7 @@ function signedAmount(type: "credit" | "debit", amount: number): number {
 
 // GET /statements/customers/:id?start&end - Statement model for one customer.
 statementsApp.get("/customers/:id", async (ctx) => {
-  const { id } = ctx.req.param();
+  const id = assertUuid(ctx.req.param("id"));
   const { data: query, error } = parseQuery(
     ctx.req.query(),
     statementQuerySchema,
@@ -56,7 +61,7 @@ statementsApp.get("/customers/:id", async (ctx) => {
     });
 
     const startDate = query.start ? new Date(query.start) : null;
-    const endDate = query.end ? new Date(query.end) : null;
+    const endDate = query.end ? parseEndDate(query.end) : null;
 
     let openingBalance = 0;
     let closingBalance = 0;

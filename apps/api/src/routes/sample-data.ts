@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { customers, transactions } from "../db/schema";
 import { ensureDefaultBook } from "../lib/books";
 import { writeAudit } from "../lib/audit";
@@ -85,31 +85,55 @@ sampleDataApp.post("/", async (ctx) => {
 });
 
 // DELETE /sample-data - Remove only the sample records; real data is untouched.
+// Always permitted even when sample_data seeding is disabled so users can clean
+// up previously seeded sample records.
 sampleDataApp.delete("/", async (ctx) => {
   const user = ctx.get("user");
   const { withDb } = ctx.get("deps");
 
-  const flags = await withDb(ctx, (db) => readFeatureFlags(db));
-  if (!isEnabled(flags, "sample_data")) {
-    throw new ApiError(403, "Sample data is disabled");
-  }
+  await withDb(ctx, (db) =>
+    db.transaction(async (tx) => {
+      await tx
+        .delete(transactions)
+        .where(
+          and(
+            eq(transactions.userId, user.id),
+            eq(transactions.isSample, true),
+          ),
+        );
 
-  await withDb(ctx, async (db) => {
-    await db
-      .delete(transactions)
-      .where(
-        and(
-          eq(transactions.userId, user.id),
-          eq(transactions.isSample, true),
-        ),
-      );
+      // Preserve any sample customer that now has real (non-sample) transactions
+      // so ON DELETE CASCADE never wipes user-entered data.
+      await tx
+        .update(customers)
+        .set({ isSample: false, updatedAt: new Date() })
+        .where(
+          and(
+            eq(customers.userId, user.id),
+            eq(customers.isSample, true),
+            sql`EXISTS (
+              SELECT 1 FROM ${transactions}
+              WHERE ${transactions.customerId} = ${customers.id}
+                AND ${transactions.isSample} = false
+            )`,
+          ),
+        );
 
-    await db
-      .delete(customers)
-      .where(
-        and(eq(customers.userId, user.id), eq(customers.isSample, true)),
-      );
-  });
+      await tx
+        .delete(customers)
+        .where(
+          and(
+            eq(customers.userId, user.id),
+            eq(customers.isSample, true),
+            sql`NOT EXISTS (
+              SELECT 1 FROM ${transactions}
+              WHERE ${transactions.customerId} = ${customers.id}
+                AND ${transactions.isSample} = false
+            )`,
+          ),
+        );
+    }),
+  );
 
   await writeAudit(ctx, {
     actorUserId: user.id,

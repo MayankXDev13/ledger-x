@@ -12,6 +12,8 @@ const emptySettings = {
   userId: "user-1",
   upiId: null,
   payeeName: null,
+  themePalette: null,
+  logoVariant: null,
   onboardingCompletedAt: null,
   onboardingDismissedAt: null,
   createdAt: new Date("2026-01-01T00:00:00.000Z"),
@@ -37,6 +39,8 @@ describe("user settings", () => {
     expect(await response.json()).toMatchObject({
       upiId: null,
       payeeName: null,
+      themePalette: null,
+      logoVariant: null,
       onboardingCompletedAt: null,
     });
   });
@@ -124,6 +128,74 @@ describe("user settings", () => {
     });
   });
 
+  it("saves valid theme palette and logo variant choices", async () => {
+    const db = new FakeDb();
+    queueFlags(db);
+    db.queueInsert(emptySettings);
+    db.queueUpdate({
+      ...emptySettings,
+      themePalette: "chai-slate",
+      logoVariant: "rupee-seal",
+    });
+
+    const response = await requestApp(appWith(db), "/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify({
+        themePalette: "chai-slate",
+        logoVariant: "rupee-seal",
+      }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      themePalette: "chai-slate",
+      logoVariant: "rupee-seal",
+    });
+  });
+
+  it("rejects unknown theme palette or logo variant values", async () => {
+    const db = new FakeDb();
+
+    const response = await requestApp(appWith(db), "/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify({
+        themePalette: "neon-pink",
+        logoVariant: "comic-sans",
+      }),
+    });
+    const body = (await response.json()) as { details?: Record<string, unknown> };
+
+    expect(response.status).toBe(400);
+    expect(body.details).toHaveProperty("themePalette");
+    expect(body.details).toHaveProperty("logoVariant");
+    expect(db.updateCalls).toBe(0);
+  });
+
+  it("clears theme palette and logo variant when null is sent", async () => {
+    const db = new FakeDb();
+    queueFlags(db);
+    db.queueInsert({
+      ...emptySettings,
+      themePalette: "midnight-ink",
+      logoVariant: "tally-cross",
+    });
+    db.queueUpdate({ ...emptySettings, themePalette: null, logoVariant: null });
+
+    const response = await requestApp(appWith(db), "/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify({ themePalette: null, logoVariant: null }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      themePalette: null,
+      logoVariant: null,
+    });
+  });
+
   it("requires authentication", async () => {
     const response = await requestApp(makeTestApp(), "/settings");
     expect(response.status).toBe(401);
@@ -187,5 +259,31 @@ describe("the UPI configuration behind its flag", () => {
     });
 
     expect(response.status).toBe(200);
+  });
+
+  it("still accepts theme and logo updates while the UPI flag is disabled", async () => {
+    const db = new FakeDb();
+    queueFlags(db, { upi_collection: false });
+    db.queueInsert(emptySettings);
+    db.queueUpdate({
+      ...emptySettings,
+      themePalette: "kisan-brass",
+      logoVariant: "flow-balance",
+    });
+
+    const response = await requestApp(appWith(db), "/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify({
+        themePalette: "kisan-brass",
+        logoVariant: "flow-balance",
+      }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      themePalette: "kisan-brass",
+      logoVariant: "flow-balance",
+    });
   });
 });

@@ -12,7 +12,7 @@ describe("authenticated ledger GET Cache-Control", () => {
     const app = makeTestApp({ withDb: fakeWithDb(db) });
     const res = await requestApp(
       app,
-      "/transactions/customers/customer-1/transactions",
+      "/transactions/customers/11111111-1111-4111-8111-111111111111/transactions",
       { headers: authHeaders() },
     );
 

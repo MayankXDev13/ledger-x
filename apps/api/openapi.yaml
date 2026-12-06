@@ -741,6 +741,24 @@ paths:
                   minLength: 1
                   maxLength: 100
                   nullable: true
+                themePalette:
+                  type: string
+                  enum:
+                    - bahi-terracotta
+                    - sindoor-ledger
+                    - kisan-brass
+                    - chai-slate
+                    - midnight-ink
+                  nullable: true
+                logoVariant:
+                  type: string
+                  enum:
+                    - bahi-mark
+                    - tally-cross
+                    - rupee-seal
+                    - flow-balance
+                    - khatabook-grid
+                  nullable: true
                 onboardingCompleted:
                   type: boolean
                 onboardingDismissed:
@@ -1398,6 +1416,24 @@ components:
         payeeName:
           type: string
           nullable: true
+        themePalette:
+          type: string
+          enum:
+            - bahi-terracotta
+            - sindoor-ledger
+            - kisan-brass
+            - chai-slate
+            - midnight-ink
+          nullable: true
+        logoVariant:
+          type: string
+          enum:
+            - bahi-mark
+            - tally-cross
+            - rupee-seal
+            - flow-balance
+            - khatabook-grid
+          nullable: true
         onboardingCompletedAt:
           type: string
           format: date-time
@@ -1409,6 +1445,8 @@ components:
       required:
         - upiId
         - payeeName
+        - themePalette
+        - logoVariant
         - onboardingCompletedAt
         - onboardingDismissedAt
     Statement:

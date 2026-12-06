@@ -16,8 +16,10 @@ import {
 } from "../db/schema";
 import type { AppEnv } from "../types/hono";
 import {
+  assertUuid,
   createTransactionSchema,
   parseBody,
+  parseEndDate,
   parseQuery,
   transactionListQuerySchema,
   updateTransactionSchema,
@@ -46,7 +48,7 @@ function activeCustomerExists(userId: string) {
 // GET /transactions/customers/:id/transactions
 // List transactions for a customer with pagination, date filter, excludes soft-deleted
 transactionsApp.get("/customers/:id/transactions", async (ctx) => {
-  const { id } = ctx.req.param();
+  const id = assertUuid(ctx.req.param("id"));
   const { data: query, error } = parseQuery(
     ctx.req.query(),
     transactionListQuerySchema,
@@ -75,7 +77,7 @@ transactionsApp.get("/customers/:id/transactions", async (ctx) => {
     }
 
     if (end) {
-      filters.push(lte(transactions.createdAt, new Date(end)));
+      filters.push(lte(transactions.createdAt, parseEndDate(end)));
     }
 
     const [rows, [{ total }], [{ totalCredit, totalDebit }], [{ totalAmount }]] =
@@ -150,7 +152,7 @@ transactionsApp.get("/customers/:id/transactions", async (ctx) => {
 
 // GET /transactions/:id - Get single transaction
 transactionsApp.get("/:id", async (ctx) => {
-  const { id } = ctx.req.param();
+  const id = assertUuid(ctx.req.param("id"));
   const user = ctx.get("user");
   const { withDb } = ctx.get("deps");
 
@@ -264,7 +266,7 @@ transactionsApp.post("/", async (ctx) => {
 
 // PUT /transactions/:id - Update transaction
 transactionsApp.put("/:id", async (ctx) => {
-  const { id } = ctx.req.param();
+  const id = assertUuid(ctx.req.param("id"));
   const { data: body, error } = await parseBody(
     ctx.req.raw,
     updateTransactionSchema,
@@ -298,7 +300,7 @@ transactionsApp.put("/:id", async (ctx) => {
 
 // DELETE /transactions/:id - Soft delete
 transactionsApp.delete("/:id", async (ctx) => {
-  const { id } = ctx.req.param();
+  const id = assertUuid(ctx.req.param("id"));
   const user = ctx.get("user");
   const { withDb } = ctx.get("deps");
 

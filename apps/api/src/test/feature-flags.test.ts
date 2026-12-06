@@ -50,16 +50,16 @@ describe("readFeatureFlags", () => {
     expect(flags.statements).toBe(true);
   });
 
-  it("fails open when the registry cannot be read", async () => {
+  it("fails closed when the registry cannot be read", async () => {
     const db = new FakeDb();
     db.queueSelectError(new Error('relation "feature_flags" does not exist'));
 
     const flags = await readFeatureFlags(db as unknown as Db);
 
-    expect(flags.collection).toBe(true);
-    expect(flags.upi_collection).toBe(true);
-    expect(flags.sample_data).toBe(true);
-    expect(flags.account_deletion).toBe(true);
+    expect(flags.collection).toBe(false);
+    expect(flags.upi_collection).toBe(false);
+    expect(flags.sample_data).toBe(false);
+    expect(flags.account_deletion).toBe(false);
   });
 });
 

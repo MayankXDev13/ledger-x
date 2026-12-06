@@ -1,7 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import { FakeDb, authHeaders, fakeWithDb, makeTestApp, requestApp } from "./helpers";
 
-const path = "/transactions/customers/customer-1/transactions";
+const path =
+  "/transactions/customers/11111111-1111-4111-8111-111111111111/transactions";
 
 function appWith(db: FakeDb) {
   return makeTestApp({ withDb: fakeWithDb(db) });

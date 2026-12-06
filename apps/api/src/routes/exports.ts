@@ -8,6 +8,7 @@ import {
   toCsv,
 } from "../lib/csv";
 import { writeAudit } from "../lib/audit";
+import { assertUuid } from "../validators";
 import type { AppEnv } from "../types/hono";
 
 const exportsApp = new Hono<AppEnv>();
@@ -61,7 +62,10 @@ exportsApp.get("/customers.csv", async (ctx) => {
 exportsApp.get("/transactions.csv", async (ctx) => {
   const user = ctx.get("user");
   const { withDb } = ctx.get("deps");
-  const customerId = ctx.req.query("customerId");
+  const rawCustomerId = ctx.req.query("customerId");
+  const customerId = rawCustomerId
+    ? assertUuid(rawCustomerId, "customerId")
+    : undefined;
 
   const [txRows, customerRows] = await withDb(ctx, async (db) => {
     const conditions = [

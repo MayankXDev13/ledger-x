@@ -93,7 +93,10 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
   // causes state_mismatch when web and API are on different domains.
   app.get("/api/auth/redirect/google", async (ctx) => {
     const callbackURL =
-      ctx.req.query("callbackURL") || trustedOrigins(ctx.env)[0] || "/";
+      ctx.req.query("callbackURL") ||
+      ctx.env.WEB_APP_URL?.trim() ||
+      trustedOrigins(ctx.env)[0] ||
+      "/";
     const errorCallbackURL = resolveErrorCallbackURL(
       ctx.req.query("errorCallbackURL"),
       ctx.env,

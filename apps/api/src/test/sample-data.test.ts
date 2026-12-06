@@ -40,11 +40,11 @@ describe("sample data", () => {
     expect(body.transactions).toHaveLength(6);
   });
 
-  it("removes only sample records", async () => {
+  it("removes only sample records and preserves customers with real transactions", async () => {
     const db = new FakeDb();
-    queueFlags(db);
-    db.queueDelete();
-    db.queueDelete();
+    db.queueDelete(); // delete sample transactions
+    db.queueUpdate(); // promote sample customers with real transactions
+    db.queueDelete(); // delete remaining sample-only customers
 
     const response = await requestApp(appWith(db), "/sample-data", {
       method: "DELETE",
@@ -53,10 +53,12 @@ describe("sample data", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ success: true });
+    expect(db.transactionCalls).toBe(1);
     expect(db.deleteCalls).toBe(2);
+    expect(db.updateCalls).toBe(1);
   });
 
-  it("rejects seeding and deletion when sample_data flag is disabled", async () => {
+  it("rejects seeding when sample_data flag is disabled, but still allows cleanup", async () => {
     const dbPost = new FakeDb();
     queueFlags(dbPost, { sample_data: false });
 
@@ -67,13 +69,15 @@ describe("sample data", () => {
     expect(postResponse.status).toBe(403);
 
     const dbDelete = new FakeDb();
-    queueFlags(dbDelete, { sample_data: false });
+    dbDelete.queueDelete();
+    dbDelete.queueUpdate();
+    dbDelete.queueDelete();
 
     const deleteResponse = await requestApp(appWith(dbDelete), "/sample-data", {
       method: "DELETE",
       headers: authHeaders(),
     });
-    expect(deleteResponse.status).toBe(403);
+    expect(deleteResponse.status).toBe(200);
   });
 
   it("requires authentication", async () => {

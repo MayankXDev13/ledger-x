@@ -20,6 +20,8 @@ function serialize(
   return {
     upiId: includeUpi ? settings.upiId : null,
     payeeName: includeUpi ? settings.payeeName : null,
+    themePalette: settings.themePalette ?? null,
+    logoVariant: settings.logoVariant ?? null,
     onboardingCompletedAt: settings.onboardingCompletedAt,
     onboardingDismissedAt: settings.onboardingDismissedAt,
   };
@@ -67,6 +69,12 @@ settingsApp.put("/", async (ctx) => {
 
     if (body.upiId !== undefined) set.upiId = body.upiId ?? null;
     if (body.payeeName !== undefined) set.payeeName = body.payeeName ?? null;
+    if (body.themePalette !== undefined) {
+      set.themePalette = body.themePalette ?? null;
+    }
+    if (body.logoVariant !== undefined) {
+      set.logoVariant = body.logoVariant ?? null;
+    }
     if (body.onboardingCompleted !== undefined) {
       set.onboardingCompletedAt = body.onboardingCompleted ? now : null;
     }

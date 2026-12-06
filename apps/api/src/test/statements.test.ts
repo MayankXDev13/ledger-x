@@ -110,6 +110,43 @@ describe("customer statements", () => {
     expect(body.entries).toHaveLength(1);
   });
 
+  it("includes transactions created during a date-only end date (H3)", async () => {
+    const db = new FakeDb();
+    db.queueSelect(customer);
+    db.queueSelect(
+      {
+        id: "t1",
+        type: "credit",
+        amount: 500,
+        paymentMethod: null,
+        note: "end-day sale",
+        createdAt: new Date("2026-02-28T15:30:00.000Z"),
+      },
+      {
+        id: "t2",
+        type: "credit",
+        amount: 999,
+        paymentMethod: null,
+        note: "next-day sale",
+        createdAt: new Date("2026-03-01T00:00:01.000Z"),
+      },
+    );
+
+    const response = await requestApp(
+      appWith(db),
+      `${path}?start=2026-02-01&end=2026-02-28`,
+      { headers: authHeaders() },
+    );
+    const body = (await response.json()) as {
+      closingBalance: number;
+      entries: { id: string }[];
+    };
+
+    expect(response.status).toBe(200);
+    expect(body.entries.map((e) => e.id)).toEqual(["t1"]);
+    expect(body.closingBalance).toBe(500);
+  });
+
   it("rejects an invalid date range", async () => {
     const response = await requestApp(
       makeTestApp(),

@@ -6,6 +6,7 @@ import type { AppEnv } from "../types/hono";
 import { writeAudit } from "../lib/audit";
 import { ensureDefaultBook } from "../lib/books";
 import {
+  assertUuid,
   createCustomerSchema,
   parseBody,
   updateCustomerSchema,
@@ -77,7 +78,7 @@ customersApp.get("/balances", async (ctx) => {
 
 // GET /customers/:id - Get customer
 customersApp.get("/:id", async (ctx) => {
-  const { id } = ctx.req.param();
+  const id = assertUuid(ctx.req.param("id"));
   const user = ctx.get("user");
   const { withDb } = ctx.get("deps");
 
@@ -173,7 +174,7 @@ customersApp.post("/", async (ctx) => {
 
 // PUT /customers/:id - Update customer
 customersApp.put("/:id", async (ctx) => {
-  const { id } = ctx.req.param();
+  const id = assertUuid(ctx.req.param("id"));
   const { data: body, error } = await parseBody(
     ctx.req.raw,
     updateCustomerSchema,
@@ -219,7 +220,7 @@ customersApp.put("/:id", async (ctx) => {
 
 // DELETE /customers/:id - Soft delete customer and cascade soft-delete to their transactions
 customersApp.delete("/:id", async (ctx) => {
-  const { id } = ctx.req.param();
+  const id = assertUuid(ctx.req.param("id"));
   const user = ctx.get("user");
   const { withDb } = ctx.get("deps");
 

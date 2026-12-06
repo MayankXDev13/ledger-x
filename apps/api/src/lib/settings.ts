@@ -5,6 +5,8 @@ export type UserSettingsRecord = {
   userId: string;
   upiId: string | null;
   payeeName: string | null;
+  themePalette: string | null;
+  logoVariant: string | null;
   onboardingCompletedAt: Date | null;
   onboardingDismissedAt: Date | null;
   createdAt: Date;
