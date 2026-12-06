@@ -50,6 +50,7 @@ import { DeleteCustomerDialog } from "@/components/customers/DeleteCustomerDialo
 import { TransactionDialog } from "@/components/transactions/TransactionDialog";
 import { TransactionList } from "@/components/transactions/TransactionList";
 import { DeleteTransactionDialog } from "@/components/transactions/DeleteTransactionDialog";
+import { QueryErrorState } from "@/components/QueryErrorState";
 
 import {
   useCustomer,
@@ -85,8 +86,12 @@ export function CustomerDetailView() {
     "all",
   );
 
-  const { data: customer, isLoading: customerLoading } =
-    useCustomer(customerId);
+  const {
+    data: customer,
+    isLoading: customerLoading,
+    isError: customerError,
+    refetch: refetchCustomer,
+  } = useCustomer(customerId);
 
   // Age of this customer's oldest unpaid credit, used for balance tone + label.
   const { data: balanceMap } = useCustomerBalances();
@@ -95,6 +100,8 @@ export function CustomerDetailView() {
   const {
     data: txnsData,
     isLoading: txnsLoading,
+    isError: txnsError,
+    refetch: refetchTxns,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
@@ -177,10 +184,17 @@ export function CustomerDetailView() {
         {/* Customer Profile Header */}
         {customerLoading ? (
           <CustomerProfileHeaderSkeleton />
+        ) : customerError ? (
+          <QueryErrorState
+            title="Could not load customer"
+            message="The customer profile did not load. Nothing has been changed."
+            onRetry={() => refetchCustomer()}
+          />
         ) : customer ? (
           <InlineProfileHeader
             customer={customer}
             balance={balance}
+            balanceUnavailable={txnsError}
             ageDays={ageDays}
             onAddTransaction={openAddTransaction}
             onDelete={() => setDeletingCustomer(true)}
@@ -315,16 +329,26 @@ export function CustomerDetailView() {
           </div>
 
           {/* Transaction list */}
-          <TransactionList
-            loading={txnsLoading}
-            transactions={filtered}
-            onAdd={openAddTransaction}
-            onEdit={(tx) => {
-              setEditingTx(tx);
-              setTxDialogOpen(true);
-            }}
-            onDelete={setDeletingTxId}
-          />
+          {txnsError ? (
+            <div className="p-5">
+              <QueryErrorState
+                title="Could not load transactions"
+                message="Transactions could not be loaded right now. Balances shown may be incomplete."
+                onRetry={() => refetchTxns()}
+              />
+            </div>
+          ) : (
+            <TransactionList
+              loading={txnsLoading}
+              transactions={filtered}
+              onAdd={openAddTransaction}
+              onEdit={(tx) => {
+                setEditingTx(tx);
+                setTxDialogOpen(true);
+              }}
+              onDelete={setDeletingTxId}
+            />
+          )}
 
           {/* Infinite scroll sentinel & status */}
           {hasNextPage && (
@@ -412,12 +436,14 @@ export function CustomerDetailView() {
 function InlineProfileHeader({
   customer,
   balance,
+  balanceUnavailable = false,
   ageDays,
   onAddTransaction,
   onDelete,
 }: {
   customer: Customer;
   balance: number;
+  balanceUnavailable?: boolean;
   ageDays: number | null;
   onAddTransaction: () => void;
   onDelete: () => void;
@@ -531,17 +557,19 @@ function InlineProfileHeader({
                     heroToneClass
                   )}
                 >
-                  {formatBalance(balance)}
+                  {balanceUnavailable ? "—" : formatBalance(balance)}
                 </div>
                 {/* Direction is always stated in text, never by colour alone. */}
                 <span
                   className={cn("text-xs font-medium", heroToneClass)}
                 >
-                  {isReceivable
-                    ? "▲ Receivable from customer"
-                    : isPayable
-                      ? "▼ Payable to customer"
-                      : "✓ All settled"}
+                  {balanceUnavailable
+                    ? "Balance unavailable"
+                    : isReceivable
+                      ? "▲ Receivable from customer"
+                      : isPayable
+                        ? "▼ Payable to customer"
+                        : "✓ All settled"}
                 </span>
                 {isReceivable && ageDays !== null && (
                   <span

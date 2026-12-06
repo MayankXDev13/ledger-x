@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/popover";
 
 import { useStatement } from "@/hooks/useStatement";
+import { QueryErrorState } from "@/components/QueryErrorState";
 import { paymentMethodLabel } from "@/lib/payments";
 import { formatBalance, formatCurrency } from "@/lib/format";
 import {
@@ -38,15 +39,46 @@ import {
 } from "@/components/ui/breadcrumb";
 
 
+function parseCalendarDate(value: string): Date | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (dateOnly) {
+    const year = Number(dateOnly[1]);
+    const month = Number(dateOnly[2]);
+    const day = Number(dateOnly[3]);
+    const local = new Date(year, month - 1, day);
+    if (
+      local.getFullYear() === year &&
+      local.getMonth() === month - 1 &&
+      local.getDate() === day
+    ) {
+      return local;
+    }
+    return null;
+  }
+  const parsed = new Date(trimmed);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function sanitizeQueryDate(value: string | null): string {
+  if (!value) return "";
+  const parsed = parseCalendarDate(value);
+  return parsed ? format(parsed, "yyyy-MM-dd") : "";
+}
+
 export function StatementView() {
   const searchParams = useSearchParams();
   const customerId = searchParams.get("id") ?? "";
 
-  const [start, setStart] = useState(searchParams.get("start") ?? "");
-  const [end, setEnd] = useState(searchParams.get("end") ?? "");
+  const initialStart = sanitizeQueryDate(searchParams.get("start"));
+  const initialEnd = sanitizeQueryDate(searchParams.get("end"));
+
+  const [start, setStart] = useState(initialStart);
+  const [end, setEnd] = useState(initialEnd);
   const [applied, setApplied] = useState({
-    start: searchParams.get("start") ?? "",
-    end: searchParams.get("end") ?? "",
+    start: initialStart,
+    end: initialEnd,
   });
   const [periodError, setPeriodError] = useState<string | null>(null);
 
@@ -60,25 +92,35 @@ export function StatementView() {
     setApplied({ start, end });
   };
 
-  const { data: statement, isLoading } = useStatement(customerId, {
+  const {
+    data: statement,
+    isLoading,
+    isError,
+    refetch,
+  } = useStatement(customerId, {
     start: applied.start || undefined,
     end: applied.end || undefined,
   });
 
   const hasEntries = (statement?.entries.length ?? 0) > 0;
 
+  const startDate = useMemo(() => parseCalendarDate(start), [start]);
+  const endDate = useMemo(() => parseCalendarDate(end), [end]);
+
   const periodLabel = useMemo(() => {
-    if (applied.start && applied.end) {
-      return `${format(new Date(applied.start), "dd MMM yyyy")} – ${format(
-        new Date(applied.end),
+    const appliedStartDate = parseCalendarDate(applied.start);
+    const appliedEndDate = parseCalendarDate(applied.end);
+    if (appliedStartDate && appliedEndDate) {
+      return `${format(appliedStartDate, "dd MMM yyyy")} – ${format(
+        appliedEndDate,
         "dd MMM yyyy",
       )}`;
     }
-    if (applied.start) {
-      return `From ${format(new Date(applied.start), "dd MMM yyyy")}`;
+    if (appliedStartDate) {
+      return `From ${format(appliedStartDate, "dd MMM yyyy")}`;
     }
-    if (applied.end) {
-      return `Until ${format(new Date(applied.end), "dd MMM yyyy")}`;
+    if (appliedEndDate) {
+      return `Until ${format(appliedEndDate, "dd MMM yyyy")}`;
     }
     return "All transactions";
   }, [applied]);
@@ -141,8 +183,8 @@ export function StatementView() {
                   className="w-48 justify-start text-left font-normal h-9 bg-muted/20 border-border/50 data-[empty=true]:text-muted-foreground text-xs"
                 >
                   <CalendarIcon className="mr-2 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  {start ? (
-                    format(new Date(start + "T00:00:00"), "PPP")
+                  {startDate ? (
+                    format(startDate, "PPP")
                   ) : (
                     <span>Pick a date</span>
                   )}
@@ -151,7 +193,7 @@ export function StatementView() {
               <PopoverContent className="w-auto p-0" align="start">
                 <Calendar
                   mode="single"
-                  selected={start ? new Date(start + "T00:00:00") : undefined}
+                  selected={startDate ?? undefined}
                   onSelect={(date) => {
                     setStart(date ? format(date, "yyyy-MM-dd") : "");
                   }}
@@ -173,8 +215,8 @@ export function StatementView() {
                   className="w-48 justify-start text-left font-normal h-9 bg-muted/20 border-border/50 data-[empty=true]:text-muted-foreground text-xs"
                 >
                   <CalendarIcon className="mr-2 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  {end ? (
-                    format(new Date(end + "T00:00:00"), "PPP")
+                  {endDate ? (
+                    format(endDate, "PPP")
                   ) : (
                     <span>Pick a date</span>
                   )}
@@ -183,7 +225,7 @@ export function StatementView() {
               <PopoverContent className="w-auto p-0" align="start">
                 <Calendar
                   mode="single"
-                  selected={end ? new Date(end + "T00:00:00") : undefined}
+                  selected={endDate ?? undefined}
                   onSelect={(date) => {
                     setEnd(date ? format(date, "yyyy-MM-dd") : "");
                   }}
@@ -257,6 +299,14 @@ export function StatementView() {
             <Skeleton className="h-6 w-40" />
             <Skeleton className="h-4 w-28" />
             <Skeleton className="h-32 w-full" />
+          </div>
+        ) : isError ? (
+          <div className="py-8">
+            <QueryErrorState
+              title="Could not load statement"
+              message="The statement did not load. Please try again."
+              onRetry={() => refetch()}
+            />
           </div>
         ) : !statement ? (
           <div className="py-14 text-center">

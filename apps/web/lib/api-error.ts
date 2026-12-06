@@ -26,7 +26,9 @@ type ErrorResponse = {
 };
 
 export function toApiError(error: unknown): ApiError {
-  const candidate = error as ErrorResponse;
+  if (error instanceof ApiError) return error;
+
+  const candidate = (error ?? {}) as ErrorResponse;
   const data = candidate.response?.data;
 
   const serverError = typeof data?.error === "string" ? data.error : undefined;

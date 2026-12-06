@@ -67,6 +67,7 @@ import {
   formatBalance,
   formatCurrency,
   formatCompactCurrency,
+  formatMonthLabel,
   formatSignedCompactCurrency,
   formatSignedCurrency,
 } from "@/lib/format";
@@ -99,13 +100,7 @@ function getGreeting() {
 }
 
 function monthLabel(month: string) {
-  try {
-    const d = new Date(`${month}-01T00:00:00Z`);
-    if (isNaN(d.getTime())) return month;
-    return format(d, "MMM yy");
-  } catch {
-    return month;
-  }
+  return formatMonthLabel(month);
 }
 
 /* ── Metric Card ── */
@@ -1103,6 +1098,11 @@ export default function DashboardPage() {
             <CardContent className="px-5 pb-4">
               {analyticsLoading ? (
                 <Skeleton className="h-16 w-full" />
+              ) : analyticsError ? (
+                <QueryErrorState
+                  title="Could not load receivables aging"
+                  onRetry={() => refetchAnalytics()}
+                />
               ) : (
                 <div className="grid grid-cols-3 gap-2">
                   {(

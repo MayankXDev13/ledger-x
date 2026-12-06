@@ -4,6 +4,7 @@ import "./globals.css";
 import { cn } from "@/lib/utils";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryProvider } from "@/components/providers/QueryProvider";
+import { AuthProvider } from "@/components/providers/AuthProvider";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { AppearanceProvider } from "@/components/providers/AppearanceProvider";
 import { Toaster } from "@/components/ui/sonner";
@@ -53,8 +54,10 @@ export default function RootLayout({
         <ThemeProvider>
           <AppearanceProvider>
             <QueryProvider>
-              <TooltipProvider>{children}</TooltipProvider>
-              <Toaster position="top-right" richColors />
+              <AuthProvider>
+                <TooltipProvider>{children}</TooltipProvider>
+                <Toaster position="top-right" richColors />
+              </AuthProvider>
             </QueryProvider>
           </AppearanceProvider>
         </ThemeProvider>
