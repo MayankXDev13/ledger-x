@@ -118,15 +118,31 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
         },
       );
       const res = await auth.handler(internalReq);
-      // Forward the state cookie to the real browser response and redirect.
-      const googleURL =
-        res.headers.get("location") ||
-        (await (res.json() as Promise<{ url?: string }>).then((d) => d.url));
-      if (!googleURL) return ctx.json({ error: "OAuth init failed" }, 500);
+      // Forward all state cookies to the real browser response and redirect.
+      let googleURL = res.headers.get("location");
+      if (!googleURL && res.ok) {
+        googleURL = await res
+          .json()
+          .then((d) => (d as { url?: string })?.url ?? null)
+          .catch(() => null);
+      }
+      if (!googleURL) {
+        return ctx.json({ error: "OAuth init failed" }, res.status >= 400 && res.status < 500 ? (res.status as 400) : 500);
+      }
 
       const headers = new Headers();
-      const setCookie = res.headers.get("set-cookie");
-      if (setCookie) headers.set("set-cookie", setCookie);
+      const rawHeaders = res.headers as Headers & {
+        getSetCookie?: () => string[];
+      };
+      const setCookies =
+        typeof rawHeaders.getSetCookie === "function"
+          ? rawHeaders.getSetCookie()
+          : res.headers.get("set-cookie")
+            ? [res.headers.get("set-cookie")!]
+            : [];
+      for (const cookie of setCookies) {
+        headers.append("set-cookie", cookie);
+      }
       headers.set("location", googleURL);
       return new Response(null, { status: 302, headers });
     } finally {

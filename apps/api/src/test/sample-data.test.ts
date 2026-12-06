@@ -40,6 +40,21 @@ describe("sample data", () => {
     expect(body.transactions).toHaveLength(6);
   });
 
+  it("returns existing sample data idempotently without creating duplicates (M7)", async () => {
+    const db = new FakeDb();
+    queueFlags(db);
+    db.queueSelect({ id: "c1", isSample: true }); // existing sample customers
+    db.queueSelect({ id: "t1", isSample: true }); // existing sample transactions
+
+    const response = await requestApp(appWith(db), "/sample-data", {
+      method: "POST",
+      headers: authHeaders(),
+    });
+
+    expect(response.status).toBe(200);
+    expect(db.insertCalls).toBe(0);
+  });
+
   it("removes only sample records and preserves customers with real transactions", async () => {
     const db = new FakeDb();
     db.queueDelete(); // delete sample transactions

@@ -39,18 +39,26 @@ describe("customer transaction summary", () => {
     expect(body.data).toHaveLength(2);
   });
 
-  it("computes aggregates over the active date filters", async () => {
+  it("computes aggregates and carries opening balance over active date filters (M6)", async () => {
     const db = new FakeDb();
-    db.queueSelect({ id: "tx-1", amount: 349, type: "debit" });
+    db.queueSelect({ id: "tx-1", amount: 349, type: "debit", runningBalance: -349 });
     db.queueSelect({ total: 1 });
     db.queueSelect({ totalCredit: 0, totalDebit: 349 });
     db.queueSelect({ totalAmount: 349 });
+    db.queueSelect({ openingBalance: 1000 });
 
     const response = await request(
       appWith(db),
       "?start=2026-10-27&end=2026-10-27",
     );
-    const body = (await response.json()) as Record<string, unknown>;
+    const body = (await response.json()) as {
+      data: { runningBalance: number }[];
+      total: number;
+      totalCredit: number;
+      totalDebit: number;
+      start: string;
+      end: string;
+    };
 
     expect(response.status).toBe(200);
     expect(body).toMatchObject({
@@ -60,6 +68,7 @@ describe("customer transaction summary", () => {
       start: "2026-10-27",
       end: "2026-10-27",
     });
+    expect(body.data[0].runningBalance).toBe(651);
   });
 
   it("returns zeros for a customer with no transactions", async () => {

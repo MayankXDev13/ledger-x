@@ -36,7 +36,9 @@ export function createWithDb(
       await client.connect();
       return await fn(createDb(client));
     } finally {
-      const closing = client.end();
+      const closing = client.end().catch((err) => {
+        console.error("[db] client.end failed", err);
+      });
       try {
         ctx.executionCtx.waitUntil(closing);
       } catch {

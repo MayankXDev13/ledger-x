@@ -22,6 +22,15 @@ describe("CSV helpers", () => {
     expect(csvEscape("line\nbreak")).toBe('"line\nbreak"');
   });
 
+  it("neutralizes CSV formula injection while keeping numeric strings intact (M2)", () => {
+    expect(csvEscape("=SUM(A1:A5)")).toBe("'=SUM(A1:A5)");
+    expect(csvEscape("+cmd|' /C calc'!A0")).toBe("'+cmd|' /C calc'!A0");
+    expect(csvEscape("-2+3")).toBe("'-2+3");
+    expect(csvEscape("@SUM(1+1)")).toBe("'@SUM(1+1)");
+    expect(csvEscape("1250.00")).toBe("1250.00");
+    expect(csvEscape("-500.00")).toBe("-500.00");
+  });
+
   it("joins rows with a header and CRLF", () => {
     expect(toCsv(["a", "b"], [[1, 2]])).toBe("a,b\r\n1,2\r\n");
   });

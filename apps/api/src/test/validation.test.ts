@@ -145,4 +145,14 @@ describe("transaction amount validation", () => {
       "amount must be a positive number of rupees",
     );
   });
+
+  it("rejects amounts exceeding Postgres INT4 max (M1)", async () => {
+    const response = await postAmount(2_147_483_648);
+    const body = (await response.json()) as {
+      details?: Record<string, string[] | undefined>;
+    };
+
+    expect(response.status).toBe(400);
+    expect(body.details?.amount?.[0]).toContain("maximum");
+  });
 });

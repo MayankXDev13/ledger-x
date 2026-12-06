@@ -104,4 +104,22 @@ describe("withDb", () => {
 
     expect(ended).toBe(1);
   });
+
+  it("does not mask handler errors or reject when client.end fails (M9)", async () => {
+    const run = createWithDb(
+      () =>
+        client({
+          end: async () => {
+            throw new Error("socket already closed");
+          },
+        }),
+      () => db,
+    );
+
+    await expect(
+      run(context(), async () => {
+        throw new Error("query failed");
+      }),
+    ).rejects.toThrow("query failed");
+  });
 });

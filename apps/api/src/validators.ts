@@ -28,17 +28,20 @@ export function parseEndDate(value: string): Date {
   return new Date(trimmed);
 }
 
+export const MAX_AMOUNT_RUPEES = 2_147_483_647;
+export const MAX_PAGE = 10_000;
+
 export const paymentMethodSchema = z.enum(["cash", "upi", "other"]);
 
 export const createCustomerSchema = z.object({
   id: z.string().uuid("id must be a valid UUID").optional(),
-  name: z.string().min(1, "Name is required"),
-  phone: z.string().min(1, "Phone is required"),
+  name: z.string().trim().min(1, "Name is required").max(120, "Name is too long"),
+  phone: z.string().trim().min(1, "Phone is required").max(32, "Phone is too long"),
 });
 
 export const updateCustomerSchema = z.object({
-  name: z.string().min(1).optional(),
-  phone: z.string().min(1).optional(),
+  name: z.string().trim().min(1).max(120).optional(),
+  phone: z.string().trim().min(1).max(32).optional(),
 });
 
 export const createTransactionSchema = z.object({
@@ -47,10 +50,11 @@ export const createTransactionSchema = z.object({
   amount: z
     .number()
     .int("amount must be a whole number of rupees")
-    .positive("amount must be a positive number of rupees"),
+    .positive("amount must be a positive number of rupees")
+    .max(MAX_AMOUNT_RUPEES, "amount exceeds maximum supported value"),
   type: z.enum(["credit", "debit"]),
   paymentMethod: paymentMethodSchema.nullish(),
-  note: z.string().optional(),
+  note: z.string().max(500, "Note is too long").optional(),
 });
 
 export const updateTransactionSchema = z.object({
@@ -58,10 +62,11 @@ export const updateTransactionSchema = z.object({
     .number()
     .int("amount must be a whole number of rupees")
     .positive("amount must be a positive number of rupees")
+    .max(MAX_AMOUNT_RUPEES, "amount exceeds maximum supported value")
     .optional(),
   type: z.enum(["credit", "debit"]).optional(),
   paymentMethod: paymentMethodSchema.nullish(),
-  note: z.string().optional(),
+  note: z.string().max(500, "Note is too long").optional(),
 });
 
 const dateString = z
@@ -72,7 +77,7 @@ export const auditQuerySchema = z
   .object({
     from: dateString.optional(),
     to: dateString.optional(),
-    page: z.coerce.number().int().min(1).default(1),
+    page: z.coerce.number().int().min(1).max(MAX_PAGE).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(20),
   })
   .refine(
@@ -88,7 +93,7 @@ export const auditQuerySchema = z
 
 export const transactionListQuerySchema = z
   .object({
-    page: z.coerce.number().int().min(1).default(1),
+    page: z.coerce.number().int().min(1).max(MAX_PAGE).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(10),
     start: dateString.optional(),
     end: dateString.optional(),

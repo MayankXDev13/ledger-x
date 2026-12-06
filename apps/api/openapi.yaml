@@ -160,7 +160,7 @@ paths:
             default: 1
             type: integer
             minimum: 1
-            maximum: 9007199254740991
+            maximum: 10000
         - name: pageSize
           in: query
           required: false
@@ -362,9 +362,11 @@ paths:
                 name:
                   type: string
                   minLength: 1
+                  maxLength: 120
                 phone:
                   type: string
                   minLength: 1
+                  maxLength: 32
               required:
                 - name
                 - phone
@@ -481,9 +483,11 @@ paths:
                 name:
                   type: string
                   minLength: 1
+                  maxLength: 120
                 phone:
                   type: string
                   minLength: 1
+                  maxLength: 32
       security:
         - bearerAuth: []
       responses:
@@ -861,7 +865,7 @@ paths:
                 amount:
                   type: integer
                   exclusiveMinimum: true
-                  maximum: 9007199254740991
+                  maximum: 2147483647
                   minimum: 0
                 type:
                   type: string
@@ -877,6 +881,7 @@ paths:
                   nullable: true
                 note:
                   type: string
+                  maxLength: 500
               required:
                 - customerId
                 - amount
@@ -929,7 +934,7 @@ paths:
             default: 1
             type: integer
             minimum: 1
-            maximum: 9007199254740991
+            maximum: 10000
         - name: pageSize
           in: query
           required: false
@@ -1027,7 +1032,7 @@ paths:
                 amount:
                   type: integer
                   exclusiveMinimum: true
-                  maximum: 9007199254740991
+                  maximum: 2147483647
                   minimum: 0
                 type:
                   type: string
@@ -1043,6 +1048,7 @@ paths:
                   nullable: true
                 note:
                   type: string
+                  maxLength: 500
       security:
         - bearerAuth: []
       responses:

@@ -8,10 +8,20 @@ export function formatAmount(amount: number): string {
   return amount.toFixed(2);
 }
 
+const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
+const PLAIN_NUMBER_RE = /^-?\d+(\.\d+)?$/;
+
 export function csvEscape(value: unknown): string {
   if (value === null || value === undefined) return "";
 
-  const text = value instanceof Date ? value.toISOString() : String(value);
+  const raw = value instanceof Date ? value.toISOString() : String(value);
+  // Neutralize spreadsheet formula injection while keeping numeric values intact.
+  const text =
+    typeof value === "string" &&
+    FORMULA_PREFIX_RE.test(raw) &&
+    !PLAIN_NUMBER_RE.test(raw)
+      ? `'${raw}`
+      : raw;
 
   if (/[",\r\n]/.test(text)) {
     return `"${text.replace(/"/g, '""')}"`;

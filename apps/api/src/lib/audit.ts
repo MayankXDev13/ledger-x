@@ -40,7 +40,10 @@ export async function writeAudit(
         entityType: entry.entityType,
         entityId: entry.entityId ?? null,
         metadata: entry.metadata ?? null,
-        ipAddress: ctx.req.header("x-forwarded-for") ?? ctx.req.header("cf-connecting-ip") ?? null,
+        ipAddress:
+          ctx.req.header("cf-connecting-ip") ??
+          ctx.req.header("x-forwarded-for")?.split(",")[0]?.trim() ??
+          null,
         userAgent: ctx.req.header("user-agent") ?? null,
       })
     );

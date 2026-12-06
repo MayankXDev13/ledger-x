@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { customers, transactions } from "../db/schema";
 import { ensureDefaultBook } from "../lib/books";
 import { writeAudit } from "../lib/audit";
@@ -25,63 +25,105 @@ sampleDataApp.post("/", async (ctx) => {
     throw new ApiError(403, "Sample data is disabled");
   }
 
-  const result = await withDb(ctx, async (db) => {
-    const book = await ensureDefaultBook(db, user.id);
+  const result = await withDb(ctx, (db) =>
+    db.transaction(async (tx) => {
+      // Idempotency guard: if sample customers already exist for this user,
+      // return them instead of inserting unbounded duplicates.
+      const existingCustomers = await tx
+        .select()
+        .from(customers)
+        .where(
+          and(
+            eq(customers.userId, user.id),
+            eq(customers.isSample, true),
+            isNull(customers.deletedAt),
+          ),
+        );
 
-    const createdCustomers = await db
-      .insert(customers)
-      .values(
-        SAMPLE_CUSTOMERS.map((customer) => ({
-          userId: user.id,
-          bookId: book.id,
-          name: customer.name,
-          phone: customer.phone,
-          isSample: true,
-        })),
-      )
-      .returning();
+      if (existingCustomers.length > 0) {
+        const existingTransactions = await tx
+          .select()
+          .from(transactions)
+          .where(
+            and(
+              eq(transactions.userId, user.id),
+              eq(transactions.isSample, true),
+              isNull(transactions.deletedAt),
+            ),
+          );
+        return {
+          customers: existingCustomers,
+          transactions: existingTransactions,
+          alreadySeeded: true,
+        };
+      }
 
-    const createdTransactions = createdCustomers.length
-      ? await db
-          .insert(transactions)
-          .values(
-            createdCustomers.flatMap((customer, index) => [
-              {
-                userId: user.id,
-                bookId: book.id,
-                customerId: customer.id,
-                amount: 25000 + index * 15000,
-                type: "credit" as const,
-                isSample: true,
-                note: "Sample credit",
-              },
-              {
-                userId: user.id,
-                bookId: book.id,
-                customerId: customer.id,
-                amount: 10000,
-                type: "debit" as const,
-                paymentMethod: "cash" as const,
-                isSample: true,
-                note: "Sample payment",
-              },
-            ]),
-          )
-          .returning()
-      : [];
+      const book = await ensureDefaultBook(tx, user.id);
 
-    return { customers: createdCustomers, transactions: createdTransactions };
-  });
+      const createdCustomers = await tx
+        .insert(customers)
+        .values(
+          SAMPLE_CUSTOMERS.map((customer) => ({
+            userId: user.id,
+            bookId: book.id,
+            name: customer.name,
+            phone: customer.phone,
+            isSample: true,
+          })),
+        )
+        .returning();
 
-  await writeAudit(ctx, {
-    actorUserId: user.id,
-    action: "sample.create",
-    entityType: "sample_data",
-    entityId: user.id,
-    metadata: { customers: result.customers.length },
-  });
+      const createdTransactions = createdCustomers.length
+        ? await tx
+            .insert(transactions)
+            .values(
+              createdCustomers.flatMap((customer, index) => [
+                {
+                  userId: user.id,
+                  bookId: book.id,
+                  customerId: customer.id,
+                  amount: 25000 + index * 15000,
+                  type: "credit" as const,
+                  isSample: true,
+                  note: "Sample credit",
+                },
+                {
+                  userId: user.id,
+                  bookId: book.id,
+                  customerId: customer.id,
+                  amount: 10000,
+                  type: "debit" as const,
+                  paymentMethod: "cash" as const,
+                  isSample: true,
+                  note: "Sample payment",
+                },
+              ]),
+            )
+            .returning()
+        : [];
 
-  return ctx.json(result, 201);
+      return {
+        customers: createdCustomers,
+        transactions: createdTransactions,
+        alreadySeeded: false,
+      };
+    }),
+  );
+
+  if (!result.alreadySeeded) {
+    await writeAudit(ctx, {
+      actorUserId: user.id,
+      action: "sample.create",
+      entityType: "sample_data",
+      entityId: user.id,
+      metadata: { customers: result.customers.length },
+    });
+  }
+
+  return ctx.json(
+    { customers: result.customers, transactions: result.transactions },
+    result.alreadySeeded ? 200 : 201,
+  );
 });
 
 // DELETE /sample-data - Remove only the sample records; real data is untouched.

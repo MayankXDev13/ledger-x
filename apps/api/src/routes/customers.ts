@@ -266,6 +266,13 @@ customersApp.delete("/:id", async (ctx) => {
     throw new ApiError(404, "Customer not found");
   }
 
+  await writeAudit(ctx, {
+    actorUserId: user.id,
+    action: "customer.delete",
+    entityType: "customer",
+    entityId: id,
+  });
+
   return ctx.json({ success: true });
 });
 
