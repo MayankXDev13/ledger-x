@@ -1,4 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 import type { Transaction } from "@/lib/api";
 import { TransactionItem } from "./TransactionItem";
 import { EmptyTransactions } from "./EmptyTransactions";
@@ -6,6 +7,8 @@ import { EmptyTransactions } from "./EmptyTransactions";
 interface TransactionListProps {
   loading: boolean;
   transactions: (Transaction & { runningBalance?: number })[];
+  hasActiveFilter?: boolean;
+  onClearFilters?: () => void;
   onEdit: (tx: Transaction) => void;
   onDelete: (id: string) => void;
   onAdd: () => void;
@@ -14,6 +17,8 @@ interface TransactionListProps {
 export function TransactionList({
   loading,
   transactions,
+  hasActiveFilter = false,
+  onClearFilters,
   onEdit,
   onDelete,
   onAdd,
@@ -36,6 +41,23 @@ export function TransactionList({
   }
 
   if (!transactions.length) {
+    if (hasActiveFilter) {
+      return (
+        <div className="flex flex-col items-center justify-center py-12 px-6 text-center">
+          <p className="text-sm font-semibold text-foreground mb-1">
+            No matching transactions
+          </p>
+          <p className="text-xs text-muted-foreground mb-4">
+            Try clearing your search or type filter to see all entries.
+          </p>
+          {onClearFilters && (
+            <Button variant="outline" size="sm" onClick={onClearFilters}>
+              Clear filters
+            </Button>
+          )}
+        </div>
+      );
+    }
     return <EmptyTransactions onAdd={onAdd} />;
   }
 

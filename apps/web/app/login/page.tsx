@@ -18,12 +18,9 @@ function LoginForm() {
   // so its query parameter is cleared too, never rendered verbatim.
   const errorCode = searchParams.get("error");
   const errorDescription = searchParams.get("error_description");
-  // Copy the error into local state before clearing the query so the message
-  // survives the URL change without a setState call inside an effect.
-  const [shownError, setShownError] = useState<string | null>(() => {
-    if (typeof window === "undefined") return null;
-    return new URLSearchParams(window.location.search).get("error");
-  });
+  // Copy the error into local state from `searchParams` (matching SSR and
+  // client to avoid hydration mismatch) so the message survives URL cleanup.
+  const [shownError, setShownError] = useState<string | null>(() => errorCode);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {

@@ -341,6 +341,11 @@ export function CustomerDetailView() {
             <TransactionList
               loading={txnsLoading}
               transactions={filtered}
+              hasActiveFilter={Boolean(search.trim()) || typeFilter !== "all"}
+              onClearFilters={() => {
+                setSearch("");
+                setTypeFilter("all");
+              }}
               onAdd={openAddTransaction}
               onEdit={(tx) => {
                 setEditingTx(tx);

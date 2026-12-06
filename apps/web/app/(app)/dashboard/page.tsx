@@ -710,7 +710,7 @@ export default function DashboardPage() {
                     <span
                       className="w-2 h-2 rounded-sm shrink-0"
                       style={{
-                        backgroundColor:
+                        backgroundImage:
                           "repeating-linear-gradient(45deg, var(--chart-2) 0 2px, transparent 2px 4px)",
                         boxShadow: "inset 0 0 0 1px var(--chart-2)",
                       }}
@@ -759,7 +759,7 @@ export default function DashboardPage() {
                 <span
                   className="w-2 h-2 rounded-sm shrink-0"
                   style={{
-                    backgroundColor:
+                    backgroundImage:
                       "repeating-linear-gradient(45deg, var(--chart-2) 0 2px, transparent 2px 4px)",
                     boxShadow: "inset 0 0 0 1px var(--chart-2)",
                   }}

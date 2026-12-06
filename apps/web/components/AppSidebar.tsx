@@ -179,7 +179,7 @@ export function AppSidebar() {
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     collapsed && "justify-center px-0",
                     active
-                      ? "bg-primary/10 text-primary"
+                      ? "bg-primary/10 text-brand-text"
                       : "text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground",
                   )}
                   aria-current={active ? "page" : undefined}
@@ -192,7 +192,7 @@ export function AppSidebar() {
                   <Icon
                     className={cn(
                       "w-4 h-4 shrink-0",
-                      active ? "text-primary" : "",
+                      active ? "text-brand-text" : "",
                     )}
                   />
 
@@ -206,7 +206,7 @@ export function AppSidebar() {
                           className={cn(
                             "text-xs px-1.5 py-0 h-4 font-semibold",
                             active
-                              ? "bg-primary/20 text-primary border-primary/30"
+                              ? "bg-primary/20 text-brand-text border-primary/30"
                               : "bg-muted text-muted-foreground border-border",
                           )}
                           variant="outline"
@@ -242,8 +242,8 @@ export function AppSidebar() {
         <HoverCard open={identityOpen} onOpenChange={setIdentityOpen}>
           <HoverCardTrigger asChild>
             <button
+              type="button"
               onClick={() => setIdentityOpen((open) => !open)}
-              onFocus={() => setIdentityOpen(true)}
               aria-label="Account details"
               aria-expanded={identityOpen}
               className={cn(

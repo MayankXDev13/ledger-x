@@ -322,11 +322,17 @@ export default function SettingsPage() {
                       )}
                       Save UPI settings
                     </Button>
-                    <Link href="/collection" className={collectionEnabled ? "" : "hidden"}>
-                      <Button variant="outline" size="sm" className="h-9 text-xs">
-                        Open collection view
+                    {collectionEnabled && (
+                      <Button
+                        asChild
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-9 text-xs"
+                      >
+                        <Link href="/collection">Open collection view</Link>
                       </Button>
-                    </Link>
+                    )}
                   </div>
                 </form>
               )}

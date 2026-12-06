@@ -21,7 +21,7 @@ export default function CustomersPage() {
   const { isEnabled } = useFeatureFlags();
   const { data: collectionData } = useCollection(
     "amount",
-    !balancesData && isEnabled("upi_collection"),
+    !balancesData && isEnabled("collection"),
   );
   const deleteCustomer = useDeleteCustomer();
 

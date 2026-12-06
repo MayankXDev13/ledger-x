@@ -5,6 +5,9 @@ import { customersApi } from "@/lib/api";
 import { toast } from "sonner";
 import { dashboardKeys } from "./useDashboard";
 import { collectionKeys } from "./useCollection";
+import { statementKeys } from "./useStatement";
+import { transactionKeys } from "./useTransactions";
+import { formatApiError } from "@/lib/api-error";
 
 export const customerKeys = {
   all: ["customers"] as const,
@@ -53,12 +56,13 @@ export function useCreateCustomer() {
     onSuccess: async () => {
       await Promise.all([
         qc.invalidateQueries({ queryKey: customerKeys.lists() }),
+        qc.invalidateQueries({ queryKey: customerKeys.balances() }),
         qc.invalidateQueries({ queryKey: dashboardKeys.all }),
         qc.invalidateQueries({ queryKey: collectionKeys.all }),
       ]);
       toast.success("Customer created successfully");
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => toast.error(formatApiError(err)),
   });
 }
 
@@ -70,11 +74,15 @@ export function useUpdateCustomer() {
     onSuccess: async (_, { id }) => {
       await Promise.all([
         qc.invalidateQueries({ queryKey: customerKeys.lists() }),
+        qc.invalidateQueries({ queryKey: customerKeys.balances() }),
         qc.invalidateQueries({ queryKey: customerKeys.detail(id) }),
+        qc.invalidateQueries({ queryKey: dashboardKeys.all }),
+        qc.invalidateQueries({ queryKey: collectionKeys.all }),
+        qc.invalidateQueries({ queryKey: statementKeys.all }),
       ]);
       toast.success("Customer updated");
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => toast.error(formatApiError(err)),
   });
 }
 
@@ -83,16 +91,19 @@ export function useDeleteCustomer() {
   return useMutation({
     mutationFn: customersApi.delete,
     onSuccess: async (_, id) => {
-      // The list, the deleted customer's own detail view, and the dashboard
-      // counters all hold stale data after a delete.
+      // The list, the deleted customer's own detail view, balances, transactions,
+      // statements, and dashboard counters all hold stale data after a delete.
       qc.removeQueries({ queryKey: customerKeys.detail(id) });
       await Promise.all([
         qc.invalidateQueries({ queryKey: customerKeys.lists() }),
+        qc.invalidateQueries({ queryKey: customerKeys.balances() }),
+        qc.invalidateQueries({ queryKey: transactionKeys.all }),
+        qc.invalidateQueries({ queryKey: statementKeys.all }),
         qc.invalidateQueries({ queryKey: dashboardKeys.all }),
         qc.invalidateQueries({ queryKey: collectionKeys.all }),
       ]);
       toast.success("Customer deleted");
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error) => toast.error(formatApiError(err)),
   });
 }

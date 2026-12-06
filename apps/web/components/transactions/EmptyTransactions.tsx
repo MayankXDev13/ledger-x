@@ -34,7 +34,7 @@ export function EmptyTransactions({ onAdd }: EmptyTransactionsProps) {
       <Button
         onClick={onAdd}
         size="sm"
-        className="gap-2 bg-gradient-brand text-slate-900 font-semibold text-xs shadow-sm shadow-primary/20 hover:opacity-90"
+        className="gap-2 bg-gradient-brand text-primary-foreground font-semibold text-xs shadow-sm shadow-primary/20 hover:opacity-90"
         id="add-first-transaction"
       >
         <Plus className="w-3.5 h-3.5" />

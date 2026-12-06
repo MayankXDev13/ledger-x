@@ -48,7 +48,7 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
       },
       allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
       allowHeaders: ["Content-Type", "Authorization"],
-      exposeHeaders: ["set-auth-token"],
+      exposeHeaders: ["set-auth-token", "Content-Disposition"],
       credentials: true,
     }),
   );

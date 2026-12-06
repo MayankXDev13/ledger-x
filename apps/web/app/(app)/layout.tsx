@@ -1,11 +1,13 @@
 import { AuthGuard } from "@/components/AuthGuard";
 import { AppSidebar } from "@/components/AppSidebar";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
+import { AppearanceSync } from "@/components/providers/AppearanceSync";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <AuthGuard>
-      <div className="flex h-screen bg-background">
+      <AppearanceSync />
+      <div className="flex h-screen bg-background print:h-auto print:block">
         {/* Desktop sidebar — hidden on mobile */}
         <div className="hidden lg:flex">
           <AppSidebar />
