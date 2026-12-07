@@ -6,7 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useState,
+  useSyncExternalStore,
 } from "react";
 import {
   DEFAULT_LOGO_VARIANT,
@@ -24,14 +24,60 @@ interface AppearanceContextValue {
   setPalette: (palette: ThemePaletteId) => void;
   logo: LogoVariantId;
   setLogo: (logo: LogoVariantId) => void;
-  hydrated: boolean;
 }
 
 const AppearanceContext = createContext<AppearanceContextValue | null>(null);
 
-function applyPaletteToDocument(palette: ThemePaletteId) {
-  if (typeof document === "undefined") return;
-  document.documentElement.dataset.theme = palette;
+const listeners = new Set<() => void>();
+
+function notifyListeners() {
+  for (const listener of listeners) listener();
+}
+
+function subscribe(callback: () => void) {
+  listeners.add(callback);
+  const onStorage = (event: StorageEvent) => {
+    if (
+      event.key === THEME_PALETTE_STORAGE_KEY ||
+      event.key === LOGO_VARIANT_STORAGE_KEY ||
+      event.key === null
+    ) {
+      callback();
+    }
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(callback);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function readPaletteSnapshot(): ThemePaletteId {
+  try {
+    return parseThemePalette(
+      window.localStorage.getItem(THEME_PALETTE_STORAGE_KEY),
+    );
+  } catch {
+    return DEFAULT_THEME_PALETTE;
+  }
+}
+
+function readLogoSnapshot(): LogoVariantId {
+  try {
+    return parseLogoVariant(
+      window.localStorage.getItem(LOGO_VARIANT_STORAGE_KEY),
+    );
+  } catch {
+    return DEFAULT_LOGO_VARIANT;
+  }
+}
+
+function getDefaultPalette(): ThemePaletteId {
+  return DEFAULT_THEME_PALETTE;
+}
+
+function getDefaultLogo(): LogoVariantId {
+  return DEFAULT_LOGO_VARIANT;
 }
 
 export function AppearanceProvider({
@@ -39,66 +85,43 @@ export function AppearanceProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const [palette, setPaletteState] = useState<ThemePaletteId>(
-    DEFAULT_THEME_PALETTE,
+  const palette = useSyncExternalStore(
+    subscribe,
+    readPaletteSnapshot,
+    getDefaultPalette,
   );
-  const [logo, setLogoState] = useState<LogoVariantId>(DEFAULT_LOGO_VARIANT);
-  const [hydrated, setHydrated] = useState(false);
+  const logo = useSyncExternalStore(
+    subscribe,
+    readLogoSnapshot,
+    getDefaultLogo,
+  );
 
   useEffect(() => {
-    try {
-      const savedPalette = parseThemePalette(
-        window.localStorage.getItem(THEME_PALETTE_STORAGE_KEY),
-      );
-      const savedLogo = parseLogoVariant(
-        window.localStorage.getItem(LOGO_VARIANT_STORAGE_KEY),
-      );
-      setPaletteState(savedPalette);
-      setLogoState(savedLogo);
-      applyPaletteToDocument(savedPalette);
-    } catch {
-      applyPaletteToDocument(DEFAULT_THEME_PALETTE);
-    } finally {
-      setHydrated(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === THEME_PALETTE_STORAGE_KEY) {
-        const next = parseThemePalette(event.newValue);
-        setPaletteState(next);
-        applyPaletteToDocument(next);
-      } else if (event.key === LOGO_VARIANT_STORAGE_KEY) {
-        setLogoState(parseLogoVariant(event.newValue));
-      }
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
+    document.documentElement.dataset.theme = palette;
+  }, [palette]);
 
   const setPalette = useCallback((next: ThemePaletteId) => {
-    setPaletteState(next);
-    applyPaletteToDocument(next);
+    document.documentElement.dataset.theme = next;
     try {
       window.localStorage.setItem(THEME_PALETTE_STORAGE_KEY, next);
     } catch {
       // Ignore storage quota / private mode failures.
     }
+    notifyListeners();
   }, []);
 
   const setLogo = useCallback((next: LogoVariantId) => {
-    setLogoState(next);
     try {
       window.localStorage.setItem(LOGO_VARIANT_STORAGE_KEY, next);
     } catch {
       // Ignore storage quota / private mode failures.
     }
+    notifyListeners();
   }, []);
 
   const value = useMemo(
-    () => ({ palette, setPalette, logo, setLogo, hydrated }),
-    [palette, setPalette, logo, setLogo, hydrated],
+    () => ({ palette, setPalette, logo, setLogo }),
+    [palette, setPalette, logo, setLogo],
   );
 
   return (
@@ -116,7 +139,6 @@ export function useAppearance(): AppearanceContextValue {
       setPalette: () => undefined,
       logo: DEFAULT_LOGO_VARIANT,
       setLogo: () => undefined,
-      hydrated: false,
     };
   }
   return context;

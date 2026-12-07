@@ -4,6 +4,7 @@ import { useTheme } from "next-themes";
 import { Check, Moon, Palette, Sparkles, Sun } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAppearance } from "@/components/providers/AppearanceProvider";
+import { useUpdateSettings } from "@/hooks/useSettings";
 import { BrandLogo } from "@/components/BrandLogo";
 import {
   LOGO_VARIANTS,
@@ -17,15 +18,22 @@ import { toast } from "sonner";
 export function AppearanceSettings() {
   const { theme, setTheme } = useTheme();
   const { palette, setPalette, logo, setLogo } = useAppearance();
+  const updateSettings = useUpdateSettings();
 
   const handleSelectPalette = (id: ThemePaletteId, name: string) => {
     setPalette(id);
-    toast.success(`Theme set to ${name}`);
+    updateSettings.mutate(
+      { themePalette: id },
+      { onSuccess: () => toast.success(`Theme synced: ${name}`) },
+    );
   };
 
   const handleSelectLogo = (id: LogoVariantId, name: string) => {
     setLogo(id);
-    toast.success(`Logo set to ${name}`);
+    updateSettings.mutate(
+      { logoVariant: id },
+      { onSuccess: () => toast.success(`Logo synced: ${name}`) },
+    );
   };
 
   const isDark = theme !== "light";

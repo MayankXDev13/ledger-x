@@ -1,16 +1,33 @@
 import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAppearance } from "@/lib/appearance-provider";
+import { useSettings } from "@/hooks/useSettings";
 import { BrandLogo } from "@/components/BrandLogo";
 import { SectionHeader } from "@/components/SectionHeader";
-import { LOGO_VARIANTS, MOBILE_THEMES } from "@/lib/theme";
+import {
+  LOGO_VARIANTS,
+  MOBILE_THEMES,
+  type LogoVariantId,
+  type ThemePaletteId,
+} from "@/lib/theme";
 
 /**
  * Lets mobile users choose between the 5 OLED theme palettes and 5 vector
- * logos. Changes apply immediately across all screens and persist locally.
+ * logos. Changes apply immediately locally and sync to `/settings` across devices.
  */
 export function AppearancePicker() {
   const { palette, setPalette, logo, setLogo, colors } = useAppearance();
+  const { update } = useSettings();
+
+  const handleSelectPalette = (id: ThemePaletteId) => {
+    setPalette(id);
+    update({ themePalette: id }).catch(() => undefined);
+  };
+
+  const handleSelectLogo = (id: LogoVariantId) => {
+    setLogo(id);
+    update({ logoVariant: id }).catch(() => undefined);
+  };
 
   return (
     <View>
@@ -23,7 +40,7 @@ export function AppearancePicker() {
             return (
               <Pressable
                 key={preset.id}
-                onPress={() => setPalette(preset.id)}
+                onPress={() => handleSelectPalette(preset.id)}
                 className={`rounded-2xl border p-4 active:opacity-85 ${
                   selected
                     ? "border-brand-primary bg-surface-raised"
@@ -98,7 +115,7 @@ export function AppearancePicker() {
             return (
               <Pressable
                 key={variant.id}
-                onPress={() => setLogo(variant.id)}
+                onPress={() => handleSelectLogo(variant.id)}
                 className={`flex-row items-center gap-3.5 rounded-2xl border p-3.5 active:opacity-85 ${
                   selected
                     ? "border-brand-primary bg-surface-raised"

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import AuthGuard from "@/components/AuthGuard";
@@ -6,9 +7,10 @@ import { publicRoutes } from "@/lib/auth";
 import "../global.css";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { SessionProvider } from "@/lib/session-provider";
-import { SettingsProvider } from "@/lib/settings-provider";
+import { SettingsProvider, useSharedSettings } from "@/lib/settings-provider";
 import { FeatureFlagsProvider } from "@/lib/feature-flags-provider";
 import { AppearanceProvider, useAppearance } from "@/lib/appearance-provider";
+import { isLogoVariantId, isThemePaletteId } from "@/lib/theme";
 import { OfflineQueueProvider } from "@/hooks/useOfflineQueue";
 import { QueryProvider } from "@/components/providers/QueryProvider";
 import { StyleSheet } from "react-native";
@@ -21,6 +23,40 @@ import {
   Mukta_800ExtraBold,
 } from "@expo-google-fonts/mukta";
 import { IBMPlexMono_500Medium } from "@expo-google-fonts/ibm-plex-mono";
+
+function AppearanceSync() {
+  const { settings } = useSharedSettings();
+  const { setPalette, setLogo } = useAppearance();
+  const lastApplied = useRef<{
+    themePalette: string | null | undefined;
+    logoVariant: string | null | undefined;
+  }>({
+    themePalette: undefined,
+    logoVariant: undefined,
+  });
+
+  useEffect(() => {
+    if (!settings) return;
+
+    if (
+      settings.themePalette !== lastApplied.current.themePalette &&
+      isThemePaletteId(settings.themePalette)
+    ) {
+      lastApplied.current.themePalette = settings.themePalette;
+      setPalette(settings.themePalette);
+    }
+
+    if (
+      settings.logoVariant !== lastApplied.current.logoVariant &&
+      isLogoVariantId(settings.logoVariant)
+    ) {
+      lastApplied.current.logoVariant = settings.logoVariant;
+      setLogo(settings.logoVariant);
+    }
+  }, [settings, setPalette, setLogo]);
+
+  return null;
+}
 
 function ThemedRootShell() {
   const { colors, themeVars } = useAppearance();
@@ -35,6 +71,7 @@ function ThemedRootShell() {
       <QueryProvider>
         <SessionProvider>
           <SettingsProvider>
+            <AppearanceSync />
             <FeatureFlagsProvider>
               <OfflineQueueProvider>
                 <AuthGuard>
