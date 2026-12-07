@@ -18,6 +18,7 @@ import {
   type LogoVariantId,
   type ThemePaletteId,
 } from "@/lib/appearance";
+import { applyDocumentFavicon } from "@/lib/favicon";
 
 interface AppearanceContextValue {
   palette: ThemePaletteId;
@@ -105,6 +106,10 @@ export function AppearanceProvider({
   useEffect(() => {
     document.documentElement.dataset.theme = palette;
   }, [palette]);
+
+  useEffect(() => {
+    applyDocumentFavicon(logo, palette);
+  }, [logo, palette]);
 
   const setPalette = useCallback((next: ThemePaletteId) => {
     memoryPalette = next;
