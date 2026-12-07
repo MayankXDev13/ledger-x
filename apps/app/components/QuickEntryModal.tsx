@@ -18,7 +18,7 @@ import { PaymentMethodSelector } from "@/components/PaymentMethodSelector";
 import { useOfflineQueue } from "@/hooks/useOfflineQueue";
 import { useCustomers } from "@/hooks/useCustomers";
 import { parseWholeRupeAmount } from "@/lib/amount";
-import { colors } from "@/lib/theme";
+import { useAppearance } from "@/lib/appearance-provider";
 import { announce } from "@/lib/announce";
 
 interface QuickEntryModalProps {
@@ -37,6 +37,7 @@ export function QuickEntryModal({
   onEntryAdded,
 }: QuickEntryModalProps) {
   const insets = useSafeAreaInsets();
+  const { colors, themeVars } = useAppearance();
   const { queueTransaction, pendingCustomers, outstanding, isOnline } =
     useOfflineQueue();
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
@@ -168,6 +169,7 @@ export function QuickEntryModal({
     >
       <KeyboardAvoidingView
         className="flex-1 bg-bg"
+        style={themeVars}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <View

@@ -32,7 +32,7 @@ import { Button } from "@/components/Button";
 import { AgingStrip } from "@/components/AgingStrip";
 import { formatCurrency } from "@/types/database";
 import type { CollectionRow, Customer } from "@/lib/api";
-import { colors } from "@/lib/theme";
+import { useAppearance } from "@/lib/appearance-provider";
 import { pressFeedbackStyle } from "@/lib/press-feedback";
 import { announce } from "@/lib/announce";
 
@@ -55,6 +55,7 @@ type BusyAction = "share" | "copy" | "download" | "print" | null;
 
 export default function CollectionScreen() {
   const insets = useSafeAreaInsets();
+  const { colors, themeVars } = useAppearance();
   const [sort, setSort] = useState<"amount" | "age">("amount");
   const { isEnabled } = useFeatureFlags();
   // The whole screen is behind the administrator's collection flag.
@@ -533,7 +534,7 @@ export default function CollectionScreen() {
               <Text className="mt-1 text-center font-mukta text-[13px] text-ink-muted">
                 Every customer with a balance will appear here.
               </Text>
-              {!upiId ? (
+              {upiEnabled && !upiId ? (
                 <Button
                   title="Set up UPI"
                   variant="secondary"
@@ -559,7 +560,7 @@ export default function CollectionScreen() {
         animationType="fade"
         onRequestClose={() => setQrRow(null)}
       >
-        <View className="flex-1 items-center justify-center bg-black/75 px-8">
+        <View style={themeVars} className="flex-1 items-center justify-center bg-black/75 px-8">
           <View className="w-full items-center rounded-2xl border border-line bg-surface p-6">
             <Text className="font-mukta-bold text-[18px] text-ink">
               Collect from {qrRow?.name}

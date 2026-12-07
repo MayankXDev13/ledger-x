@@ -215,6 +215,15 @@ export async function discardItem(id: string, userId?: string): Promise<void> {
   }
 }
 
+/** Assign legacy pre-upgrade rows (user_id IS NULL) to the signed-in user. */
+export async function claimLegacyItems(userId: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    "UPDATE offline_queue SET user_id = ? WHERE user_id IS NULL",
+    [userId],
+  );
+}
+
 /** Remove already-synced rows so they never accumulate or double-count UI lists. */
 export async function pruneSynced(userId?: string): Promise<void> {
   const db = await getDb();

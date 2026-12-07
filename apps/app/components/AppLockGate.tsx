@@ -182,7 +182,9 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   }, []);
 
   const submitPin = async () => {
+    if (pin.length < 4) return;
     const now = Date.now();
+    if (cooldownUntil !== null && cooldownUntil > now) return;
     const state = await loadAttemptState();
 
     if (isLocked(state, now)) {

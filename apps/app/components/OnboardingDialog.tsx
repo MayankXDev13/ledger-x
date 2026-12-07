@@ -37,7 +37,7 @@ const STEPS = [
 export function OnboardingDialog() {
   const { settings, loading, update } = useSettings();
   const { isEnabled } = useFeatureFlags();
-  const { colors } = useAppearance();
+  const { colors, themeVars } = useAppearance();
   const sampleDataEnabled = isEnabled("sample_data");
   const seedSampleMutation = useSeedSampleData();
   const [open, setOpen] = useState(false);
@@ -91,7 +91,7 @@ export function OnboardingDialog() {
 
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={skip}>
-      <View className="flex-1 bg-black/70 items-center justify-center px-6">
+      <View style={themeVars} className="flex-1 bg-black/70 items-center justify-center px-6">
         <View className="w-full rounded-2xl bg-surface border border-line p-6">
           <View className="flex-row items-center justify-between mb-4">
             <View className="flex-row gap-1.5">

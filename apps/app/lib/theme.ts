@@ -125,11 +125,11 @@ export const MOBILE_THEMES: readonly MobileThemePreset[] = [
       brandText: "#F87171",
       brandSoft: "#FEE2E2",
       positive: "#34D399",
-      danger: "#D97706",
+      danger: "#B45309",
       dangerText: "#FBBF24",
       aging0to30: "#7D6E6E",
       aging31to60: "#FBBF24",
-      aging60plus: "#D97706",
+      aging60plus: "#B45309",
     },
   },
   {

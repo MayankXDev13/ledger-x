@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { View, Text, Pressable, Modal, FlatList } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { DateFilter, getDateFilterPresets } from "@/types/database";
-import { colors } from "@/lib/theme";
+import { useAppearance } from "@/lib/appearance-provider";
 
 interface DateFilterDropdownProps {
   selectedFilter: DateFilter;
@@ -13,6 +13,7 @@ export function DateFilterDropdown({
   selectedFilter,
   onFilterChange,
 }: DateFilterDropdownProps) {
+  const { colors, themeVars } = useAppearance();
   const [visible, setVisible] = useState(false);
 
   // Recompute fresh date boundaries whenever the picker opens so ranges never
@@ -60,6 +61,7 @@ export function DateFilterDropdown({
       >
         <Pressable
             accessibilityRole="button"
+          style={themeVars}
           className="flex-1 bg-black/50 justify-start pt-25 px-4"
           onPress={() => setVisible(false)}
         >

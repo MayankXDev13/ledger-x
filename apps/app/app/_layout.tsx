@@ -26,7 +26,7 @@ import { IBMPlexMono_500Medium } from "@expo-google-fonts/ibm-plex-mono";
 
 function AppearanceSync() {
   const { settings } = useSharedSettings();
-  const { setPalette, setLogo } = useAppearance();
+  const { setPalette, setLogo, hydrated } = useAppearance();
   const lastApplied = useRef<{
     themePalette: string | null | undefined;
     logoVariant: string | null | undefined;
@@ -36,7 +36,7 @@ function AppearanceSync() {
   });
 
   useEffect(() => {
-    if (!settings) return;
+    if (!hydrated || !settings) return;
 
     if (
       settings.themePalette !== lastApplied.current.themePalette &&
@@ -53,7 +53,7 @@ function AppearanceSync() {
       lastApplied.current.logoVariant = settings.logoVariant;
       setLogo(settings.logoVariant);
     }
-  }, [settings, setPalette, setLogo]);
+  }, [hydrated, settings, setPalette, setLogo]);
 
   return null;
 }

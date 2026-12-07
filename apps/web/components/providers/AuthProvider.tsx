@@ -58,8 +58,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const resolve = async () => {
       try {
         if (hashToken) {
-          const resolved = await me(hashToken);
-          if (active) setUser(resolved);
+          try {
+            const resolved = await me(hashToken);
+            if (active) setUser(resolved);
+          } catch {
+            // Invalid or expired hash token — clear it so it does not linger.
+            setToken(null);
+            if (active) setUser(null);
+          }
           return;
         }
 

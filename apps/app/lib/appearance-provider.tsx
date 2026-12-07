@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -43,6 +44,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   );
   const [logo, setLogoState] = useState<LogoVariantId>(DEFAULT_LOGO_VARIANT);
   const [hydrated, setHydrated] = useState(false);
+  const userUpdatedPaletteRef = useRef(false);
+  const userUpdatedLogoRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -52,8 +55,12 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     ])
       .then(([savedPalette, savedLogo]) => {
         if (!active) return;
-        setPaletteState(parseThemePalette(savedPalette));
-        setLogoState(parseLogoVariant(savedLogo));
+        if (!userUpdatedPaletteRef.current) {
+          setPaletteState(parseThemePalette(savedPalette));
+        }
+        if (!userUpdatedLogoRef.current) {
+          setLogoState(parseLogoVariant(savedLogo));
+        }
       })
       .catch(() => undefined)
       .finally(() => {
@@ -66,11 +73,13 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setPalette = useCallback((next: ThemePaletteId) => {
+    userUpdatedPaletteRef.current = true;
     setPaletteState(next);
     AsyncStorage.setItem(THEME_PALETTE_STORAGE_KEY, next).catch(() => undefined);
   }, []);
 
   const setLogo = useCallback((next: LogoVariantId) => {
+    userUpdatedLogoRef.current = true;
     setLogoState(next);
     AsyncStorage.setItem(LOGO_VARIANT_STORAGE_KEY, next).catch(() => undefined);
   }, []);

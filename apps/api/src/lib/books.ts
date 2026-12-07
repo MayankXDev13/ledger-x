@@ -32,6 +32,7 @@ export async function ensureDefaultBook(db: Db, userId: string): Promise<BookRec
     const [created] = await db
       .insert(books)
       .values({ userId, name: "My Ledger", isDefault: true })
+      .onConflictDoNothing()
       .returning();
 
     if (created) return created as BookRecord;

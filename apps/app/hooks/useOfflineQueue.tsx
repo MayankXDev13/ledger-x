@@ -25,6 +25,7 @@ import {
   transactionKeys,
 } from "@/hooks/query-keys";
 import {
+  claimLegacyItems,
   discardItem,
   enqueue,
   initQueue,
@@ -161,6 +162,7 @@ export function OfflineQueueProvider({ children }: { children: ReactNode }) {
     const accepted = await replayGuard.run(async () => {
       setSyncing(true);
       try {
+        await claimLegacyItems(userId);
         const count = await processQueue(execute, userId);
         if (count > 0) {
           setLastSyncedAt(new Date().toISOString());
@@ -199,6 +201,7 @@ export function OfflineQueueProvider({ children }: { children: ReactNode }) {
       return;
     }
     initQueue()
+      .then(() => claimLegacyItems(userId))
       .then(() => pruneSynced(userId))
       .then(reload);
   }, [userId, reload]);
