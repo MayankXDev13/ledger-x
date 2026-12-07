@@ -10,6 +10,7 @@ import {
 } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { vars } from "nativewind";
+import { setNativeAppIcon } from "@/modules/app-icon";
 import {
   DEFAULT_LOGO_VARIANT,
   DEFAULT_THEME_PALETTE,
@@ -83,6 +84,11 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     setLogoState(next);
     AsyncStorage.setItem(LOGO_VARIANT_STORAGE_KEY, next).catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    setNativeAppIcon(logo).catch(() => undefined);
+  }, [hydrated, logo]);
 
   const activeColors = useMemo(() => getThemeColors(palette), [palette]);
   const themeVars = useMemo(() => vars(getThemeCssVarMap(palette)), [palette]);
