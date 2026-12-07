@@ -20,13 +20,12 @@ import { CustomerAvatar } from "@/components/CustomerAvatar";
 import { MoneyText } from "@/components/MoneyText";
 import { AgingStrip } from "@/components/AgingStrip";
 import { colors } from "@/lib/theme";
-import { usePressable } from "@/lib/press-feedback";
+import { pressFeedbackStyle } from "@/lib/press-feedback";
 import { ErrorState } from "@/components/ErrorState";
 
 type Balance = { outstanding: number; ageDays: number | null };
 
 export default function CustomersScreen() {
-  const press = usePressable();
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
   const {
@@ -88,18 +87,20 @@ export default function CustomersScreen() {
    * list here instead of waiting for the server. Once they sync, the server
    * list contains them and the queue drops them, so nothing appears twice.
    */
-  const visibleCustomers = useMemo<Customer[]>(
-    () => [
-      ...pendingCustomers.map((customer) => ({
-        id: customer.id,
-        userId: "",
-        name: customer.name,
-        phone: customer.phone,
-      })),
+  const visibleCustomers = useMemo<Customer[]>(() => {
+    const serverIds = new Set(customers.map((c) => c.id));
+    return [
+      ...pendingCustomers
+        .filter((customer) => !serverIds.has(customer.id))
+        .map((customer) => ({
+          id: customer.id,
+          userId: "",
+          name: customer.name,
+          phone: customer.phone,
+        })),
       ...customers,
-    ],
-    [customers, pendingCustomers],
-  );
+    ];
+  }, [customers, pendingCustomers]);
 
   const q = searchQuery.trim().toLowerCase();
   const filteredCustomers = visibleCustomers.filter(
@@ -113,17 +114,21 @@ export default function CustomersScreen() {
 
   const renderCustomer = ({ item }: { item: Customer }) => {
     const b = balances[item.id];
-    const hasBalance = !!b && b.outstanding > 0;
+    const outstanding = b?.outstanding ?? 0;
+    const isReceivable = outstanding > 0;
+    const isPayable = outstanding < 0;
     return (
       <Link href={`/customers/details?id=${item.id}`} asChild>
         <Pressable
-          onPressIn={press.onPressIn}
-          onPressOut={press.onPressOut}
-          style={press.animatedStyle}
+          style={pressFeedbackStyle()}
           className="flex-row items-center gap-3 border-b border-line py-3.5 active:opacity-80"
           accessibilityRole="button"
           accessibilityLabel={`${item.name}, ${item.phone}${
-            hasBalance ? `, ${b.ageDays ?? 0} days unpaid` : ""
+            isReceivable
+              ? `, ${b.ageDays ?? 0} days unpaid`
+              : isPayable
+                ? `, advance payable ${Math.abs(outstanding)}`
+                : ""
           }`}
         >
           <CustomerAvatar name={item.name} size={40} />
@@ -141,7 +146,7 @@ export default function CustomersScreen() {
               {item.phone}
             </Text>
           </View>
-          {hasBalance ? (
+          {isReceivable && b ? (
             <View className="w-[92px] items-end">
               <MoneyText value={b.outstanding} numberOfLines={1} />
               <Text
@@ -158,6 +163,13 @@ export default function CustomersScreen() {
                 ageDays={b.ageDays}
                 className="mt-2 w-[64px]"
               />
+            </View>
+          ) : isPayable && b ? (
+            <View className="w-[92px] items-end">
+              <MoneyText value={b.outstanding} tone="positive" numberOfLines={1} />
+              <Text className="mt-0.5 font-mukta text-[11px] text-ink-muted">
+                Advance
+              </Text>
             </View>
           ) : (
             <Text className="font-mukta text-[12px] text-ink-muted">Settled</Text>

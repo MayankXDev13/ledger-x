@@ -280,47 +280,68 @@ export interface DateFilter {
   label?: string;
 }
 
-export const DATE_FILTER_PRESETS = [
-  { label: "All Time", start: null, end: null },
-  {
-    label: "Today",
-    start: new Date().toISOString(),
-    end: new Date().toISOString(),
-  },
-  {
-    label: "This Week",
-    start: getStartOfWeek(),
-    end: new Date().toISOString(),
-  },
-  {
-    label: "This Month",
-    start: getStartOfMonth(),
-    end: new Date().toISOString(),
-  },
-  {
-    label: "This Year",
-    start: getStartOfYear(),
-    end: new Date().toISOString(),
-  },
-] as const;
+export function getDateFilterPresets(now = new Date()): readonly DateFilter[] {
+  const startOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    0,
+    0,
+    0,
+    0,
+  );
+  const endOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    23,
+    59,
+    59,
+    999,
+  );
 
-function getStartOfWeek(): string {
-  const now = new Date();
-  const day = now.getDay();
-  const diff = now.getDate() - day + (day === 0 ? -6 : 1);
-  const monday = new Date(now.setDate(diff));
-  monday.setHours(0, 0, 0, 0);
-  return monday.toISOString();
+  return [
+    { label: "All Time", start: null, end: null },
+    {
+      label: "Today",
+      start: startOfToday.toISOString(),
+      end: endOfToday.toISOString(),
+    },
+    {
+      label: "This Week",
+      start: getStartOfWeek(now),
+      end: endOfToday.toISOString(),
+    },
+    {
+      label: "This Month",
+      start: getStartOfMonth(now),
+      end: endOfToday.toISOString(),
+    },
+    {
+      label: "This Year",
+      start: getStartOfYear(now),
+      end: endOfToday.toISOString(),
+    },
+  ];
 }
 
-function getStartOfMonth(): string {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+export const DATE_FILTER_PRESETS = getDateFilterPresets();
+
+function getStartOfWeek(now = new Date()): string {
+  const copy = new Date(now);
+  const day = copy.getDay();
+  const diff = copy.getDate() - day + (day === 0 ? -6 : 1);
+  copy.setDate(diff);
+  copy.setHours(0, 0, 0, 0);
+  return copy.toISOString();
 }
 
-function getStartOfYear(): string {
-  const now = new Date();
-  return new Date(now.getFullYear(), 0, 1).toISOString();
+function getStartOfMonth(now = new Date()): string {
+  return new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0).toISOString();
+}
+
+function getStartOfYear(now = new Date()): string {
+  return new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0).toISOString();
 }
 
 export interface DashboardMetrics {

@@ -4,8 +4,11 @@ import "./globals.css";
 import { cn } from "@/lib/utils";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryProvider } from "@/components/providers/QueryProvider";
+import { AuthProvider } from "@/components/providers/AuthProvider";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
+import { AppearanceProvider } from "@/components/providers/AppearanceProvider";
 import { Toaster } from "@/components/ui/sonner";
+import { APPEARANCE_BOOT_SCRIPT } from "@/lib/appearance";
 
 // Mukta covers Devanagari customer names and matches the mobile UI family.
 const mukta = Mukta({
@@ -42,12 +45,21 @@ export default function RootLayout({
       )}
       suppressHydrationWarning
     >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{ __html: APPEARANCE_BOOT_SCRIPT }}
+        />
+      </head>
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
-          <QueryProvider>
-            <TooltipProvider>{children}</TooltipProvider>
-            <Toaster position="top-right" richColors />
-          </QueryProvider>
+          <AppearanceProvider>
+            <QueryProvider>
+              <AuthProvider>
+                <TooltipProvider>{children}</TooltipProvider>
+                <Toaster position="top-right" richColors />
+              </AuthProvider>
+            </QueryProvider>
+          </AppearanceProvider>
         </ThemeProvider>
       </body>
     </html>

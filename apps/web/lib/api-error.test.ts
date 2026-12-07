@@ -73,4 +73,18 @@ describe("formatApiError", () => {
   test("falls back to a generic message for a non-envelope failure", () => {
     expect(formatApiError(new Error("Network down"))).toBe("Network down");
   });
+
+  test("preserves details and status when passed an already-converted ApiError (H8)", () => {
+    const converted = toApiError(
+      apiFailure({
+        error: "Validation failed",
+        details: { amount: ["amount must be a whole number of rupees"] },
+      }),
+    );
+
+    expect(toApiError(converted)).toBe(converted);
+    expect(formatApiError(converted)).toBe(
+      "Validation failed · amount must be a whole number of rupees",
+    );
+  });
 });

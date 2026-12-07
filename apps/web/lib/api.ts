@@ -1,5 +1,5 @@
 import axios from "axios";
-import { getToken } from "./auth";
+import { getToken, notifyUnauthorized } from "./auth";
 import { toApiError } from "./api-error";
 
 export { ApiError, toApiError } from "./api-error";
@@ -25,7 +25,13 @@ apiClient.interceptors.request.use((config) => {
 
 apiClient.interceptors.response.use(
   (response) => response,
-  (error) => Promise.reject(toApiError(error)),
+  (error) => {
+    const apiError = toApiError(error);
+    if (apiError.status === 401) {
+      notifyUnauthorized();
+    }
+    return Promise.reject(apiError);
+  },
 );
 
 export const authApi = {
@@ -64,6 +70,8 @@ export const settingsApi = {
   update: (data: {
     upiId?: string | null;
     payeeName?: string | null;
+    themePalette?: string | null;
+    logoVariant?: string | null;
     onboardingCompleted?: boolean;
     onboardingDismissed?: boolean;
   }) => apiClient.put<UserSettings>("/settings", data).then((r) => r.data),
@@ -283,6 +291,8 @@ export interface Book {
 export interface UserSettings {
   upiId: string | null;
   payeeName: string | null;
+  themePalette: string | null;
+  logoVariant: string | null;
   onboardingCompletedAt: string | null;
   onboardingDismissedAt: string | null;
 }

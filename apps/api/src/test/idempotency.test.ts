@@ -95,8 +95,8 @@ describe("idempotent offline writes", () => {
     });
 
     expect(response.status).toBe(201);
-    // One insert is the audit entry; the customer itself is not re-inserted.
-    expect(db.insertCalls).toBe(1);
+    // Neither the customer nor a duplicate audit entry is inserted on replay.
+    expect(db.insertCalls).toBe(0);
   });
 
   it("rejects a malformed client id", async () => {

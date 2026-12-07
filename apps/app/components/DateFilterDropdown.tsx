@@ -1,8 +1,8 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { View, Text, Pressable, Modal, FlatList } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { DateFilter, DATE_FILTER_PRESETS } from "@/types/database";
-import { colors } from "@/lib/theme";
+import { DateFilter, getDateFilterPresets } from "@/types/database";
+import { useAppearance } from "@/lib/appearance-provider";
 
 interface DateFilterDropdownProps {
   selectedFilter: DateFilter;
@@ -13,20 +13,28 @@ export function DateFilterDropdown({
   selectedFilter,
   onFilterChange,
 }: DateFilterDropdownProps) {
+  const { colors, themeVars } = useAppearance();
   const [visible, setVisible] = useState(false);
 
+  // Recompute fresh date boundaries whenever the picker opens so ranges never
+  // freeze at module-load time.
+  const presets = useMemo(
+    () => getDateFilterPresets(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [visible],
+  );
+
   const currentLabel =
-    DATE_FILTER_PRESETS.find(
+    selectedFilter.label ||
+    presets.find(
       (p) => p.start === selectedFilter.start && p.end === selectedFilter.end,
-    )?.label || "Custom";
+    )?.label ||
+    "Custom";
 
   const handleSelect = (filter: DateFilter) => {
     onFilterChange({
       ...filter,
-      label:
-        DATE_FILTER_PRESETS.find(
-          (p) => p.start === filter.start && p.end === filter.end,
-        )?.label || "Custom",
+      label: filter.label || "Custom",
     });
     setVisible(false);
   };
@@ -53,6 +61,7 @@ export function DateFilterDropdown({
       >
         <Pressable
             accessibilityRole="button"
+          style={themeVars}
           className="flex-1 bg-black/50 justify-start pt-25 px-4"
           onPress={() => setVisible(false)}
         >
@@ -71,12 +80,13 @@ export function DateFilterDropdown({
             </View>
 
             <FlatList
-              data={DATE_FILTER_PRESETS}
-              keyExtractor={(item) => item.label}
+              data={presets}
+              keyExtractor={(item) => item.label ?? "custom"}
               renderItem={({ item }) => {
-                const isSelected =
-                  item.start === selectedFilter.start &&
-                  item.end === selectedFilter.end;
+                const isSelected = selectedFilter.label
+                  ? item.label === selectedFilter.label
+                  : item.start === selectedFilter.start &&
+                    item.end === selectedFilter.end;
 
                 return (
                   <Pressable

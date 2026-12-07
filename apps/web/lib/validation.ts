@@ -4,8 +4,19 @@ export type CustomerFormData = z.infer<typeof customerSchema>;
 export type TransactionFormData = z.infer<typeof transactionSchema>;
 
 export const customerSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters"),
-  phone: z.string().regex(/^\+?[0-9\s-]{10,20}$/, "Invalid phone number"),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Name must be at least 2 characters")
+    .max(120, "Name must be 120 characters or fewer"),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\+?[0-9\s-]{10,20}$/, "Invalid phone number")
+    .refine(
+      (value) => value.replace(/\D/g, "").length >= 10,
+      "Phone number must contain at least 10 digits",
+    ),
 });
 
 export const transactionSchema = z.object({

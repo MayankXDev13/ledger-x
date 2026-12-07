@@ -1,14 +1,13 @@
 import type { ReactNode } from "react";
 import {
   ActivityIndicator,
-  Pressable,
   Text,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
 import { cn } from "@/lib/cn";
-import { usePressable } from "@/lib/press-feedback";
-import { colors } from "@/lib/theme";
+import { AnimatedPressable, usePressable } from "@/lib/press-feedback";
+import { useAppearance } from "@/lib/appearance-provider";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
@@ -25,10 +24,10 @@ interface ButtonProps {
 }
 
 const VARIANT_SURFACE: Record<ButtonVariant, string> = {
-  primary: "bg-brand-primary-fill active:bg-brand-deep",
+  primary: "bg-brand-primary-fill active:opacity-80",
   secondary: "border border-line bg-transparent active:bg-surface-raised",
   ghost: "bg-transparent active:bg-surface",
-  danger: "bg-danger active:bg-danger-text",
+  danger: "bg-danger active:opacity-80",
 };
 
 const VARIANT_TEXT: Record<ButtonVariant, string> = {
@@ -49,11 +48,12 @@ export function Button({
   style,
   accessibilityLabel,
 }: ButtonProps) {
+  const { colors } = useAppearance();
   const inactive = disabled || loading;
   const press = usePressable();
 
   return (
-    <Pressable
+    <AnimatedPressable
       onPress={onPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
@@ -81,6 +81,6 @@ export function Button({
           </Text>
         </>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }

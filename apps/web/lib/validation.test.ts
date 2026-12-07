@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { transactionSchema } from "./validation";
+import { customerSchema, transactionSchema } from "./validation";
 
 function amountError(value: unknown) {
   const result = transactionSchema.safeParse({
@@ -33,5 +33,19 @@ describe("transaction amount validation", () => {
 
   test("an empty amount asks for an amount", () => {
     expect(amountError(undefined)).toBe("Enter an amount");
+  });
+});
+
+describe("customer validation (L6)", () => {
+  test("rejects whitespace-only names and digitless phones", () => {
+    expect(
+      customerSchema.safeParse({ name: "   ", phone: "+91 98765 43210" }).success,
+    ).toBe(false);
+    expect(
+      customerSchema.safeParse({ name: "Ramesh", phone: "----------" }).success,
+    ).toBe(false);
+    expect(
+      customerSchema.safeParse({ name: "Ramesh", phone: "+91 98765 43210" }).success,
+    ).toBe(true);
   });
 });

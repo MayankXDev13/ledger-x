@@ -21,7 +21,7 @@ export default function CustomersPage() {
   const { isEnabled } = useFeatureFlags();
   const { data: collectionData } = useCollection(
     "amount",
-    !balancesData && isEnabled("upi_collection"),
+    !balancesData && isEnabled("collection"),
   );
   const deleteCustomer = useDeleteCustomer();
 
@@ -60,7 +60,7 @@ export default function CustomersPage() {
   };
 
   return (
-    <div className="flex flex-col gap-5 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto fade-up pb-24 lg:pb-8">
+    <div className="flex flex-col gap-5 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto fade-up pb-40 lg:pb-8">
       <CustomersHeader
         total={customers?.length ?? 0}
         onAdd={() => {
@@ -108,8 +108,8 @@ export default function CustomersPage() {
         />
       )}
 
-      {/* Mobile FAB — the only primary action below the lg breakpoint. */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 p-4 bg-background/80 backdrop-blur-xl border-t border-border z-40 safe-area-bottom">
+      {/* Mobile FAB — positioned above MobileBottomNav so bottom navigation remains reachable. */}
+      <div className="lg:hidden fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] left-0 right-0 px-4 py-3 bg-background/90 backdrop-blur-xl border-t border-border z-30">
         <Button
           className="w-full h-12 gap-2 bg-gradient-brand text-primary-foreground font-bold text-sm shadow-lg shadow-primary/20"
           onClick={() => {

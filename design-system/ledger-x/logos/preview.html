@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ledger-X — 5 Logo Concepts</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  .wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+  }
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 2px;
+  }
+  .section-head h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .section-head span {
+    font-size: 12px;
+    color: var(--muted-foreground);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+    gap: 12px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 12px);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .badge {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--secondary);
+    color: var(--secondary-foreground);
+    white-space: nowrap;
+  }
+  .title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .desc {
+    margin: 3px 0 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--muted-foreground);
+  }
+  .surfaces {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .surface {
+    border-radius: 10px;
+    padding: 12px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+  }
+  .surface.dark {
+    background: #0C0A09;
+    border: 1px solid #292524;
+    color: #FAFAFA;
+  }
+  .surface.light {
+    background: #FAF8F5;
+    border: 1px solid #E7E1D8;
+    color: #1C1917;
+  }
+  .wordmark {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .wordmark .x-dark { color: #FB923C; }
+  .wordmark .x-light { color: #C2410C; }
+  .sizes {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    gap: 8px;
+  }
+  .size-strip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .size-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 10px;
+    color: var(--muted-foreground);
+  }
+  .fit-note {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    text-align: right;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="section-head">
+    <h2>Ledger-X Logo Proposals (5 Variants)</h2>
+    <span>Vector SVGs · Tested on OLED dark, warm paper &amp; 16px favicon</span>
+  </div>
+
+  <div class="grid">
+    <!-- V1 -->
+    <div class="card">
+      <div class="card-top">
+        <div>
+          <h3 class="title">V1 · Bahi Mark</h3>
+          <p class="desc">Folded khata page corner + spine forming an unmistakable L, housing a crisp X settlement mark.</p>
+        </div>
+        <span class="badge">Recommended</span>
+      </div>
+      <div class="surfaces">
+        <div class="surface dark">
+          <svg viewBox="0 0 64 64" width="38" height="38" fill="none">
+            <defs>
+              <linearGradient id="v1bg1" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#EA580C"/><stop offset="100%" stop-color="#9A3412"/></linearGradient>
+              <linearGradient id="v1f1" x1="36" y1="14" x2="50" y2="28" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FFEDD5"/><stop offset="100%" stop-color="#FDBA74"/></linearGradient>
+            </defs>
+            <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#v1bg1)"/>
+            <rect x="14" y="13" width="3.5" height="38" rx="1.75" fill="#FFEDD5" fill-opacity="0.35"/>
+            <path d="M21 15H36L47 26V48C47 49.657 45.657 51 44 51H21C19.343 51 18 49.657 18 48V18C18 16.343 19.343 15 21 15Z" fill="#FFF" fill-opacity="0.14"/>
+            <path d="M36 15V23C36 24.657 37.343 26 39 26H47L36 15Z" fill="url(#v1f1)"/>
+            <path d="M22.5 19V45.5H42.5" stroke="#FFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M29.5 29.5L41.5 41.5" stroke="#FFF" stroke-width="4" stroke-linecap="round"/>
+            <path d="M41.5 29.5L29.5 41.5" stroke="#FED7AA" stroke-width="4" stroke-linecap="round"/>
+          </svg>
+          <span class="wordmark">Ledger<span class="x-dark">-X</span></span>
+        </div>
+        <div class="surface light">
+          <svg viewBox="0 0 64 64" width="38" height="38" fill="none">
+            <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#v1bg1)"/>
+            <rect x="14" y="13" width="3.5" height="38" rx="1.75" fill="#FFEDD5" fill-opacity="0.35"/>
+            <path d="M21 15H36L47 26V48C47 49.657 45.657 51 44 51H21C19.343 51 18 49.657 18 48V18C18 16.343 19.343 15 21 15Z" fill="#FFF" fill-opacity="0.14"/>
+            <path d="M36 15V23C36 24.657 37.343 26 39 26H47L36 15Z" fill="url(#v1f1)"/>
+            <path d="M22.5 19V45.5H42.5" stroke="#FFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M29.5 29.5L41.5 41.5" stroke="#FFF" stroke-width="4" stroke-linecap="round"/>
+            <path d="M41.5 29.5L29.5 41.5" stroke="#FED7AA" stroke-width="4" stroke-linecap="round"/>
+          </svg>
+          <span class="wordmark">Ledger<span class="x-light">-X</span></span>
+        </div>
+      </div>
+      <div class="sizes">
+        <div class="size-strip">
+          <span class="size-item">
+            <svg viewBox="0 0 64 64" width="28" height="28" fill="none"><rect x="4" y="4" width="56" height="56" rx="14" fill="url(#v1bg1)"/><path d="M36 15V23C36 24.657 37.343 26 39 26H47L36 15Z" fill="url(#v1f1)"/><path d="M22.5 19V45.5H42.5" stroke="#FFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M29.5 29.5L41.5 41.5" stroke="#FFF" stroke-width="4" stroke-linecap="round"/><path d="M41.5 29.5L29.5 41.5" stroke="#FED7AA" stroke-width="4" stroke-linecap="round"/></svg>
+            28px
+          </span>
+          <span class="size-item">
+            <svg viewBox="0 0 64 64" width="16" height="16" fill="none"><rect x="4" y="4" width="56" height="56" rx="14" fill="url(#v1bg1)"/><path d="M22.5 19V45.5H42.5" stroke="#FFF" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M29.5 29.5L41.5 41.5M41.5 29.5L29.5 41.5" stroke="#FED7AA" stroke-width="5" stroke-linecap="round"/></svg>
+            16px
+          </span>
+        </div>
+        <span class="fit-note">Best all-rounder · Khata heritage</span>
+      </div>
+    </div>
+
+    <!-- V2 -->
+    <div class="card">
+      <div class="card-top">
+        <div>
+          <h3 class="title">V2 · Tally Cross</h3>
+          <p class="desc">Precision geometric L column interlocked with an orange credit slash and emerald settlement bar.</p>
+        </div>
+        <span class="badge">OLED Native</span>
+      </div>
+      <div class="surfaces">
+        <div class="surface dark">
+          <svg viewBox="0 0 64 64" width="38" height="38" fill="none">
+            <defs>
+              <linearGradient id="v2bg" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#1C1917"/><stop offset="100%" stop-color="#0C0A09"/></linearGradient>
+              <linearGradient id="v2ac" x1="28" y1="16" x2="50" y2="48" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FB923C"/><stop offset="100%" stop-color="#EA580C"/></linearGradient>
+            </defs>
+            <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#v2bg)" stroke="#38332F" stroke-width="1.5"/>
+            <path d="M16 16H23V41H44V48H16V16Z" fill="#FAFAFA"/>
+            <path d="M30 16L49 38L43.5 42.5L24.5 20.5L30 16Z" fill="url(#v2ac)"/>
+            <path d="M49 20.5L32.5 39.5L27 35L43.5 16L49 20.5Z" fill="#34D399"/>
+          </svg>
+          <span class="wordmark">Ledger<span class="x-dark">-X</span></span>
+        </div>
+        <div class="surface light">
+          <svg viewBox="0 0 64 64" width="38" height="38" fill="none">
+            <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#v2bg)"/>
+            <path d="M16 16H23V41H44V48H16V16Z" fill="#FAFAFA"/>
+            <path d="M30 16L49 38L43.5 42.5L24.5 20.5L30 16Z" fill="url(#v2ac)"/>
+            <path d="M49 20.5L32.5 39.5L27 35L43.5 16L49 20.5Z" fill="#34D399"/>
+          </svg>
+          <span class="wordmark">Ledger<span class="x-light">-X</span></span>
+        </div>
+      </div>
+      <div class="sizes">
+        <div class="size-strip">
+          <span class="size-item">
+            <svg viewBox="0 0 64 64" width="28" height="28" fill="none"><rect x="4" y="4" width="56" height="56" rx="14" fill="url(#v2bg)"/><path d="M16 16H23V41H44V48H16V16Z" fill="#FAFAFA"/><path d="M30 16L49 38L43.5 42.5L24.5 20.5L30 16Z" fill="url(#v2ac)"/><path d="M49 20.5L32.5 39.5L27 35L43.5 16L49 20.5Z" fill="#34D399"/></svg>
+            28px
+          </span>
+          <span class="size-item">
+            <svg viewBox="0 0 64 64" width="16" height="16" fill="none"><rect x="4" y="4" width="56" height="56" rx="14" fill="url(#v2bg)"/><path d="M16 16H23V41H44V48H16V16Z" fill="#FAFAFA"/><path d="M30 16L49 38L43.5 42.5L24.5 20.5L30 16Z" fill="url(#v2ac)"/><path d="M49 20.5L32.5 39.5L27 35L43.5 16L49 20.5Z" fill="#34D399"/></svg>
+            16px
+          </span>
+        </div>
+        <span class="fit-note">Crisp Android launcher icon</span>
+      </div>
+    </div>
+
+    <!-- V3 -->
+    <div class="card">
+      <div class="card-top">
+        <div>
+          <h3 class="title">V3 · Rupee Seal</h3>
+          <p class="desc">Merchant muhur stamp border fusing the ₹ double-bar head with a bold LX monogram underneath.</p>
+        </div>
+        <span class="badge">Print &amp; UPI</span>
+      </div>
+      <div class="surfaces">
+        <div class="surface dark">
+          <svg viewBox="0 0 64 64" width="38" height="38" fill="none">
+            <defs><linearGradient id="v3bg" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#C2410C"/><stop offset="100%" stop-color="#7C2D12"/></linearGradient></defs>
+            <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#v3bg)"/>
+            <rect x="9.5" y="9.5" width="45" height="45" rx="11" stroke="#FFEDD5" stroke-opacity="0.45" stroke-width="1.5"/>
+            <path d="M19 20H45" stroke="#FFF" stroke-width="3.75" stroke-linecap="round"/>
+            <path d="M19 27.5H40" stroke="#FED7AA" stroke-width="3.25" stroke-linecap="round"/>
+            <path d="M23 20V44H32" stroke="#FFF" stroke-width="3.75" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M32 33L44 45" stroke="#FFF" stroke-width="3.75" stroke-linecap="round"/>
+            <path d="M44 33L32 45" stroke="#FED7AA" stroke-width="3.75" stroke-linecap="round"/>
+          </svg>
+          <span class="wordmark">Ledger<span class="x-dark">-X</span></span>
+        </div>
+        <div class="surface light">
+          <svg viewBox="0 0 64 64" width="38" height="38" fill="none">
+            <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#v3bg)"/>
+            <rect x="9.5" y="9.5" width="45" height="45" rx="11" stroke="#FFEDD5" stroke-opacity="0.45" stroke-width="1.5"/>
+            <path d="M19 20H45" stroke="#FFF" stroke-width="3.75" stroke-linecap="round"/>
+            <path d="M19 27.5H40" stroke="#FED7AA" stroke-width="3.25" stroke-linecap="round"/>
+            <path d="M23 20V44H32" stroke="#FFF" stroke-width="3.75" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M32 33L44 45" stroke="#FFF" stroke-width="3.75" stroke-linecap="round"/>
+            <path d="M44 33L32 45" stroke="#FED7AA" stroke-width="3.75" stroke-linecap="round"/>
+          </svg>
+          <span class="wordmark">Ledger<span class="x-light">-X</span></span>
+        </div>
+      </div>
+      <div class="sizes">
+        <div class="size-strip">
+          <span class="size-item">
+            <svg viewBox="0 0 64 64" width="28" height="28" fill="none"><rect x="4" y="4" width="56" height="56" rx="16" fill="url(#v3bg)"/><rect x="9.5" y="9.5" width="45" height="45" rx="11" stroke="#FFEDD5" stroke-opacity="0.45" stroke-width="1.5"/><path d="M19 20H45" stroke="#FFF" stroke-width="4" stroke-linecap="round"/><path d="M19 27.5H40" stroke="#FED7AA" stroke-width="3.5" stroke-linecap="round"/><path d="M23 20V44H32" stroke="#FFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 33L44 45M44 33L32 45" stroke="#FED7AA" stroke-width="4" stroke-linecap="round"/></svg>
+            28px
+          </span>
+          <span class="size-item">
+            <svg viewBox="0 0 64 64" width="16" height="16" fill="none"><rect x="4" y="4" width="56" height="56" rx="16" fill="url(#v3bg)"/><path d="M19 20H45M23 20V44H32" stroke="#FFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 33L44 45M44 33L32 45" stroke="#FED7AA" stroke-width="5" stroke-linecap="round"/></svg>
+            16px
+          </span>
+        </div>
+        <span class="fit-note">Strong on PDF statements &amp; QRs</span>
+      </div>
+    </div>
+
+    <!-- V4 -->
+    <div class="card">
+      <div class="card-top">
+        <div>
+          <h3 class="title">V4 · Flow Balance</h3>
+          <p class="desc">Opposing credit &amp; collection ribbons weaving into a dynamic X over an emerald settled baseline.</p>
+        </div>
+        <span class="badge">UPI Speed</span>
+      </div>
+      <div class="surfaces">
+        <div class="surface dark">
+          <svg viewBox="0 0 64 64" width="38" height="38" fill="none">
+            <defs>
+              <linearGradient id="v4up" x1="16" y1="44" x2="48" y2="16" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#EA580C"/><stop offset="100%" stop-color="#FB923C"/></linearGradient>
+              <linearGradient id="v4dn" x1="16" y1="18" x2="48" y2="46" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FAFAFA"/><stop offset="100%" stop-color="#D6D3D1"/></linearGradient>
+            </defs>
+            <rect x="4" y="4" width="56" height="56" rx="14" fill="#171717" stroke="#333" stroke-width="1.5"/>
+            <path d="M18 19L45 46" stroke="url(#v4dn)" stroke-width="5.5" stroke-linecap="round"/>
+            <circle cx="32" cy="32" r="5.5" fill="#171717"/>
+            <path d="M18 46L45 19" stroke="url(#v4up)" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M35.5 18H46V28.5" stroke="#FB923C" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M16 51H48" stroke="#34D399" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+          <span class="wordmark">Ledger<span class="x-dark">-X</span></span>
+        </div>
+        <div class="surface light">
+          <svg viewBox="0 0 64 64" width="38" height="38" fill="none">
+            <rect x="4" y="4" width="56" height="56" rx="14" fill="#171717"/>
+            <path d="M18 19L45 46" stroke="url(#v4dn)" stroke-width="5.5" stroke-linecap="round"/>
+            <circle cx="32" cy="32" r="5.5" fill="#171717"/>
+            <path d="M18 46L45 19" stroke="url(#v4up)" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M35.5 18H46V28.5" stroke="#FB923C" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M16 51H48" stroke="#34D399" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+          <span class="wordmark">Ledger<span class="x-light">-X</span></span>
+        </div>
+      </div>
+      <div class="sizes">
+        <div class="size-strip">
+          <span class="size-item">
+            <svg viewBox="0 0 64 64" width="28" height="28" fill="none"><rect x="4" y="4" width="56" height="56" rx="14" fill="#171717"/><path d="M18 19L45 46" stroke="url(#v4dn)" stroke-width="5.5" stroke-linecap="round"/><circle cx="32" cy="32" r="5.5" fill="#171717"/><path d="M18 46L45 19" stroke="url(#v4up)" stroke-width="5.5" stroke-linecap="round"/><path d="M35.5 18H46V28.5" stroke="#FB923C" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 51H48" stroke="#34D399" stroke-width="3" stroke-linecap="round"/></svg>
+            28px
+          </span>
+          <span class="size-item">
+            <svg viewBox="0 0 64 64" width="16" height="16" fill="none"><rect x="4" y="4" width="56" height="56" rx="14" fill="#171717"/><path d="M18 19L45 46" stroke="#FAFAFA" stroke-width="6.5" stroke-linecap="round"/><path d="M18 46L45 19" stroke="#FB923C" stroke-width="6.5" stroke-linecap="round"/><path d="M16 52H48" stroke="#34D399" stroke-width="4" stroke-linecap="round"/></svg>
+            16px
+          </span>
+        </div>
+        <span class="fit-note">Modern upgrade from TrendingUp</span>
+      </div>
+    </div>
+
+    <!-- V5 -->
+    <div class="card" style="grid-column: 1 / -1;">
+      <div class="card-top">
+        <div>
+          <h3 class="title">V5 · Khatabook Grid</h3>
+          <p class="desc">Minimal ruled ledger lines paired with a bold balance-column X — zero gradients, ultra-sharp in 1-color thermal print &amp; favicons.</p>
+        </div>
+        <span class="badge">Mono / Print Safe</span>
+      </div>
+      <div class="surfaces">
+        <div class="surface dark">
+          <svg viewBox="0 0 64 64" width="38" height="38" fill="none">
+            <rect x="4" y="4" width="56" height="56" rx="14" fill="#C2410C"/>
+            <rect x="13" y="16" width="14" height="4.5" rx="2.25" fill="#FFF" fill-opacity="0.95"/>
+            <rect x="13" y="25.5" width="11" height="4.5" rx="2.25" fill="#FFEDD5" fill-opacity="0.72"/>
+            <rect x="13" y="35" width="14" height="4.5" rx="2.25" fill="#FFEDD5" fill-opacity="0.72"/>
+            <rect x="13" y="44.5" width="38" height="3.5" rx="1.75" fill="#FFF" fill-opacity="0.95"/>
+            <rect x="30.5" y="15" width="2" height="26" rx="1" fill="#FFEDD5" fill-opacity="0.35"/>
+            <path d="M36.5 17.5L50 38.5M50 17.5L36.5 38.5" stroke="#FFF" stroke-width="4.5" stroke-linecap="round"/>
+          </svg>
+          <span class="wordmark">Ledger<span class="x-dark">-X</span></span>
+        </div>
+        <div class="surface light">
+          <svg viewBox="0 0 64 64" width="38" height="38" fill="none">
+            <rect x="4" y="4" width="56" height="56" rx="14" fill="#C2410C"/>
+            <rect x="13" y="16" width="14" height="4.5" rx="2.25" fill="#FFF" fill-opacity="0.95"/>
+            <rect x="13" y="25.5" width="11" height="4.5" rx="2.25" fill="#FFEDD5" fill-opacity="0.72"/>
+            <rect x="13" y="35" width="14" height="4.5" rx="2.25" fill="#FFEDD5" fill-opacity="0.72"/>
+            <rect x="13" y="44.5" width="38" height="3.5" rx="1.75" fill="#FFF" fill-opacity="0.95"/>
+            <rect x="30.5" y="15" width="2" height="26" rx="1" fill="#FFEDD5" fill-opacity="0.35"/>
+            <path d="M36.5 17.5L50 38.5M50 17.5L36.5 38.5" stroke="#FFF" stroke-width="4.5" stroke-linecap="round"/>
+          </svg>
+          <span class="wordmark">Ledger<span class="x-light">-X</span></span>
+        </div>
+      </div>
+      <div class="sizes">
+        <div class="size-strip">
+          <span class="size-item">
+            <svg viewBox="0 0 64 64" width="28" height="28" fill="none"><rect x="4" y="4" width="56" height="56" rx="14" fill="#C2410C"/><rect x="13" y="16" width="14" height="4.5" rx="2.25" fill="#FFF"/><rect x="13" y="25.5" width="11" height="4.5" rx="2.25" fill="#FFEDD5" fill-opacity="0.72"/><rect x="13" y="35" width="14" height="4.5" rx="2.25" fill="#FFEDD5" fill-opacity="0.72"/><rect x="13" y="44.5" width="38" height="3.5" rx="1.75" fill="#FFF"/><path d="M36.5 17.5L50 38.5M50 17.5L36.5 38.5" stroke="#FFF" stroke-width="4.5" stroke-linecap="round"/></svg>
+            28px
+          </span>
+          <span class="size-item">
+            <svg viewBox="0 0 64 64" width="16" height="16" fill="none"><rect x="4" y="4" width="56" height="56" rx="14" fill="#C2410C"/><rect x="13" y="16" width="14" height="5" rx="2" fill="#FFF"/><rect x="13" y="27" width="14" height="5" rx="2" fill="#FFEDD5"/><rect x="13" y="44" width="38" height="4.5" rx="2" fill="#FFF"/><path d="M36.5 17.5L50 38.5M50 17.5L36.5 38.5" stroke="#FFF" stroke-width="5.5" stroke-linecap="round"/></svg>
+            16px
+          </span>
+          <span class="size-item">
+            <svg viewBox="0 0 64 64" width="24" height="24" fill="none"><rect x="4" y="4" width="56" height="56" rx="14" fill="#18181B"/><rect x="13" y="16" width="14" height="4.5" rx="2.25" fill="#FFF"/><rect x="13" y="25.5" width="11" height="4.5" rx="2.25" fill="#A1A1AA"/><rect x="13" y="35" width="14" height="4.5" rx="2.25" fill="#A1A1AA"/><rect x="13" y="44.5" width="38" height="3.5" rx="1.75" fill="#FFF"/><path d="M36.5 17.5L50 38.5M50 17.5L36.5 38.5" stroke="#FFF" stroke-width="4.5" stroke-linecap="round"/></svg>
+            1-color
+          </span>
+        </div>
+        <span class="fit-note">Zero gradients · Best for receipts &amp; sidebar</span>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

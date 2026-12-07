@@ -56,14 +56,14 @@ export function OnboardingFlow() {
   const finish = () => {
     updateSettings.mutate(
       { onboardingCompleted: true },
-      { onSuccess: () => setOpen(false) },
+      { onSettled: () => setOpen(false) },
     );
   };
 
   const skip = () => {
     updateSettings.mutate(
       { onboardingDismissed: true },
-      { onSuccess: () => setOpen(false) },
+      { onSettled: () => setOpen(false) },
     );
   };
 

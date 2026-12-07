@@ -4,6 +4,7 @@ import {
   cooldownMs,
   isLocked,
   isValidPin,
+  nextBackgroundedAt,
   recordFailure,
   shouldRelock,
 } from "./app-lock-core";
@@ -70,5 +71,23 @@ describe("shouldRelock", () => {
 
   it("never re-locks when the app stayed foregrounded", () => {
     expect(shouldRelock(null, 999_999, config)).toBe(false);
+  });
+});
+
+describe("nextBackgroundedAt (iOS background -> inactive -> active)", () => {
+  it("does not overwrite backgroundedAt when iOS emits inactive on resume", () => {
+    const bg = nextBackgroundedAt(null, "background", 1_000);
+    expect(bg.next).toBe(1_000);
+
+    // iOS emits "inactive" right before "active" when resuming from background.
+    const resuming = nextBackgroundedAt(bg.next, "inactive", 70_000);
+    expect(resuming.next).toBe(1_000);
+    expect(resuming.shouldCheckRelock).toBe(false);
+
+    const active = nextBackgroundedAt(resuming.next, "active", 70_005);
+    expect(active.next).toBeNull();
+    expect(active.shouldCheckRelock).toBe(true);
+    expect(active.elapsedSince).toBe(1_000);
+    expect(shouldRelock(active.elapsedSince, 70_005, { autoLockMs: 60_000 })).toBe(true);
   });
 });

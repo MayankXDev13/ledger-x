@@ -32,9 +32,9 @@ import {
   Cog,
   HandCoins,
   LogOut,
-  TrendingUp,
   Users,
 } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 import {
   avatarInitials,
   deriveFirstName,
@@ -114,12 +114,10 @@ export function AppSidebar() {
             collapsed && "justify-center",
           )}
         >
-          <div className="w-9 h-9 bg-primary rounded-lg flex items-center justify-center shadow-lg shadow-primary/25">
-            <TrendingUp className="w-5 h-5 text-white font-bold" />
-          </div>
+          <BrandLogo size={36} className="shrink-0" />
           {!collapsed && (
             <span className="text-base font-bold text-sidebar-foreground tracking-tight whitespace-nowrap">
-              Ledger<span className="text-primary">-X</span>
+              Ledger<span className="text-brand-text">-X</span>
             </span>
           )}
         </div>
@@ -181,7 +179,7 @@ export function AppSidebar() {
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     collapsed && "justify-center px-0",
                     active
-                      ? "bg-primary/10 text-primary"
+                      ? "bg-primary/10 text-brand-text"
                       : "text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground",
                   )}
                   aria-current={active ? "page" : undefined}
@@ -194,7 +192,7 @@ export function AppSidebar() {
                   <Icon
                     className={cn(
                       "w-4 h-4 shrink-0",
-                      active ? "text-primary" : "",
+                      active ? "text-brand-text" : "",
                     )}
                   />
 
@@ -208,7 +206,7 @@ export function AppSidebar() {
                           className={cn(
                             "text-xs px-1.5 py-0 h-4 font-semibold",
                             active
-                              ? "bg-primary/20 text-primary border-primary/30"
+                              ? "bg-primary/20 text-brand-text border-primary/30"
                               : "bg-muted text-muted-foreground border-border",
                           )}
                           variant="outline"
@@ -244,8 +242,8 @@ export function AppSidebar() {
         <HoverCard open={identityOpen} onOpenChange={setIdentityOpen}>
           <HoverCardTrigger asChild>
             <button
+              type="button"
               onClick={() => setIdentityOpen((open) => !open)}
-              onFocus={() => setIdentityOpen(true)}
               aria-label="Account details"
               aria-expanded={identityOpen}
               className={cn(

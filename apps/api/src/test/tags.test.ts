@@ -46,10 +46,11 @@ describe("removed tag routes", () => {
 });
 
 describe("transaction ownership", () => {
+  const txId = "22222222-2222-4222-8222-222222222222";
   const transaction = {
-    id: "tx-1",
+    id: txId,
     userId: "user-1",
-    customerId: "customer-1",
+    customerId: "11111111-1111-4111-8111-111111111111",
     amount: 1000,
     type: "credit",
   };
@@ -58,7 +59,7 @@ describe("transaction ownership", () => {
     const db = new FakeDb();
     db.queueSelect(transaction);
 
-    const response = await request(appWith(db), "/transactions/tx-1");
+    const response = await request(appWith(db), `/transactions/${txId}`);
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual(transaction);
@@ -104,7 +105,7 @@ describe("transaction ownership", () => {
     const db = new FakeDb();
     db.queueUpdate();
 
-    const response = await request(appWith(db), "/transactions/tx-1", {
+    const response = await request(appWith(db), `/transactions/${txId}`, {
       method: "PUT",
       body: JSON.stringify({ amount: 200 }),
     });
@@ -116,7 +117,7 @@ describe("transaction ownership", () => {
     const db = new FakeDb();
     db.queueUpdate();
 
-    const response = await request(appWith(db), "/transactions/tx-1", {
+    const response = await request(appWith(db), `/transactions/${txId}`, {
       method: "DELETE",
     });
 

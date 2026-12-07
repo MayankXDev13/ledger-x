@@ -76,6 +76,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "403":
+          description: Feature disabled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /account/export:
     get:
       summary: Export the full account archive
@@ -120,6 +126,13 @@ paths:
           schema:
             type: string
             format: uri
+        - name: errorCallbackURL
+          in: query
+          required: false
+          description: Where to send the browser when OAuth sign-in fails.
+          schema:
+            type: string
+            format: uri
       responses:
         "302":
           description: Redirect to the Google OAuth consent screen
@@ -160,7 +173,7 @@ paths:
             default: 1
             type: integer
             minimum: 1
-            maximum: 9007199254740991
+            maximum: 10000
         - name: pageSize
           in: query
           required: false
@@ -212,6 +225,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AuditLog"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Unauthenticated
           content:
@@ -321,6 +340,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "404":
+          description: Resource not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /customers:
     get:
       summary: List non-deleted customers
@@ -362,9 +387,11 @@ paths:
                 name:
                   type: string
                   minLength: 1
+                  maxLength: 120
                 phone:
                   type: string
                   minLength: 1
+                  maxLength: 32
               required:
                 - name
                 - phone
@@ -447,6 +474,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Customer"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Unauthenticated
           content:
@@ -481,9 +514,11 @@ paths:
                 name:
                   type: string
                   minLength: 1
+                  maxLength: 120
                 phone:
                   type: string
                   minLength: 1
+                  maxLength: 32
       security:
         - bearerAuth: []
       responses:
@@ -512,7 +547,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
     delete:
-      summary: Soft-delete a customer
+      summary: Soft-delete a customer and their transactions
       tags:
         - customers
       parameters:
@@ -532,6 +567,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Success"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Unauthenticated
           content:
@@ -633,6 +674,14 @@ paths:
       tags:
         - exports
       description: Excludes deleted and sample rows.
+      parameters:
+        - name: customerId
+          in: query
+          required: false
+          description: Optional customer UUID to scope exported transactions.
+          schema:
+            type: string
+            format: uuid
       security:
         - bearerAuth: []
       responses:
@@ -642,6 +691,12 @@ paths:
             text/csv:
               schema:
                 type: string
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Unauthenticated
           content:
@@ -669,6 +724,12 @@ paths:
       security:
         - bearerAuth: []
       responses:
+        "200":
+          description: Existing sample records (already seeded)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SampleDataResult"
         "201":
           description: Created sample records
           content:
@@ -677,6 +738,12 @@ paths:
                 $ref: "#/components/schemas/SampleDataResult"
         "401":
           description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Feature disabled
           content:
             application/json:
               schema:
@@ -741,6 +808,24 @@ paths:
                   minLength: 1
                   maxLength: 100
                   nullable: true
+                themePalette:
+                  type: string
+                  enum:
+                    - bahi-terracotta
+                    - sindoor-ledger
+                    - kisan-brass
+                    - chai-slate
+                    - midnight-ink
+                  nullable: true
+                logoVariant:
+                  type: string
+                  enum:
+                    - bahi-mark
+                    - tally-cross
+                    - rupee-seal
+                    - flow-balance
+                    - khatabook-grid
+                  nullable: true
                 onboardingCompleted:
                   type: boolean
                 onboardingDismissed:
@@ -762,6 +847,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Feature disabled
           content:
             application/json:
               schema:
@@ -843,7 +934,7 @@ paths:
                 amount:
                   type: integer
                   exclusiveMinimum: true
-                  maximum: 9007199254740991
+                  maximum: 2147483647
                   minimum: 0
                 type:
                   type: string
@@ -859,6 +950,7 @@ paths:
                   nullable: true
                 note:
                   type: string
+                  maxLength: 500
               required:
                 - customerId
                 - amount
@@ -911,7 +1003,7 @@ paths:
             default: 1
             type: integer
             minimum: 1
-            maximum: 9007199254740991
+            maximum: 10000
         - name: pageSize
           in: query
           required: false
@@ -975,6 +1067,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Transaction"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Unauthenticated
           content:
@@ -1009,7 +1107,7 @@ paths:
                 amount:
                   type: integer
                   exclusiveMinimum: true
-                  maximum: 9007199254740991
+                  maximum: 2147483647
                   minimum: 0
                 type:
                   type: string
@@ -1025,6 +1123,7 @@ paths:
                   nullable: true
                 note:
                   type: string
+                  maxLength: 500
       security:
         - bearerAuth: []
       responses:
@@ -1073,6 +1172,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Success"
+        "400":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Unauthenticated
           content:
@@ -1398,6 +1503,24 @@ components:
         payeeName:
           type: string
           nullable: true
+        themePalette:
+          type: string
+          enum:
+            - bahi-terracotta
+            - sindoor-ledger
+            - kisan-brass
+            - chai-slate
+            - midnight-ink
+          nullable: true
+        logoVariant:
+          type: string
+          enum:
+            - bahi-mark
+            - tally-cross
+            - rupee-seal
+            - flow-balance
+            - khatabook-grid
+          nullable: true
         onboardingCompletedAt:
           type: string
           format: date-time
@@ -1409,6 +1532,8 @@ components:
       required:
         - upiId
         - payeeName
+        - themePalette
+        - logoVariant
         - onboardingCompletedAt
         - onboardingDismissedAt
     Statement:

@@ -22,6 +22,15 @@ describe("buildUpiUri", () => {
     });
     expect(uri).toContain("am=1200.00");
   });
+
+  it("omits am when amount is zero or negative (M28)", () => {
+    expect(
+      buildUpiUri({ upiId: "shop@okhdfcbank", payeeName: "Shop", amount: 0 }),
+    ).not.toContain("am=");
+    expect(
+      buildUpiUri({ upiId: "shop@okhdfcbank", payeeName: "Shop", amount: -250 }),
+    ).not.toContain("am=");
+  });
 });
 
 describe("isValidUpiId", () => {

@@ -177,6 +177,8 @@ const FIXTURES: Record<string, unknown> = {
   Settings: {
     upiId: "shop@upi",
     payeeName: "Ramesh Kirana",
+    themePalette: "bahi-terracotta",
+    logoVariant: "bahi-mark",
     onboardingCompletedAt: createdAt,
     onboardingDismissedAt: null,
   },

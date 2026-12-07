@@ -27,6 +27,7 @@ import { DeleteConfirmationDialog } from "@/components/DeleteConfirmationDialog"
 import { colors } from "@/lib/theme";
 import { formatCurrency } from "@/types/database";
 import { useOfflineQueue } from "@/hooks/useOfflineQueue";
+import { useFeatureFlags } from "@/lib/feature-flags-provider";
 import { entriesNotIn } from "@/lib/queue-core";
 import { ErrorState } from "@/components/ErrorState";
 
@@ -44,7 +45,9 @@ export default function CustomerDetailsScreen() {
   const insets = useSafeAreaInsets();
 
   const [typeFilter, setTypeFilter] = useState<"all" | "credit" | "debit">("all");
-  const { queuedEntries } = useOfflineQueue();
+  const { queuedEntries, pendingCustomers } = useOfflineQueue();
+  const { isEnabled } = useFeatureFlags();
+  const collectionEnabled = isEnabled("collection");
   const [refreshing, setRefreshing] = useState(false);
 
   const [editingTransaction, setEditingTransaction] =
@@ -52,14 +55,30 @@ export default function CustomerDetailsScreen() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteEntryId, setDeleteEntryId] = useState<string | null>(null);
 
-  const customerQuery = useCustomer(id);
-  const transactionsQuery = useInfiniteCustomerTransactions(id, {
-    pageSize: PAGE_SIZE,
-  });
+  const pendingCustomer = useMemo(
+    () => pendingCustomers.find((c) => c.id === id) ?? null,
+    [pendingCustomers, id],
+  );
+  const customerQuery = useCustomer(pendingCustomer ? undefined : id);
+  const transactionsQuery = useInfiniteCustomerTransactions(
+    pendingCustomer ? undefined : id,
+    {
+      pageSize: PAGE_SIZE,
+    },
+  );
   const updateTransactionMutation = useUpdateTransaction();
   const deleteTransactionMutation = useDeleteTransaction();
 
-  const customer = customerQuery.data ?? null;
+  const customer =
+    customerQuery.data ??
+    (pendingCustomer
+      ? {
+          id: pendingCustomer.id,
+          userId: "",
+          name: pendingCustomer.name,
+          phone: pendingCustomer.phone,
+        }
+      : null);
   const entries = useMemo<Transaction[]>(() => {
     const pages = transactionsQuery.data?.pages ?? [];
     const seen = new Set<string>();
@@ -99,10 +118,14 @@ export default function CustomerDetailsScreen() {
     balance: totalCredit - totalDebit,
   };
 
-  const loading = customerQuery.isLoading || transactionsQuery.isLoading;
+  const loading = pendingCustomer
+    ? false
+    : customerQuery.isLoading || transactionsQuery.isLoading;
   const loadingMore = transactionsQuery.isFetchingNextPage;
   const hasMore = Boolean(transactionsQuery.hasNextPage);
-  const rawError = customerQuery.error ?? transactionsQuery.error;
+  const rawError = pendingCustomer
+    ? null
+    : (customerQuery.error ?? transactionsQuery.error);
   const error = rawError
     ? rawError instanceof Error
       ? rawError.message
@@ -156,7 +179,12 @@ export default function CustomerDetailsScreen() {
     if (!customer) return;
     const message = `Ledger Update - Ledger-X\n\nCustomer: ${customer.name}\nBalance: ${balanceText()}`;
     const phone = customer.phone.replace(/\D/g, "");
-    Linking.openURL(`sms:${phone}?body=${encodeURIComponent(message)}`);
+    const sep = Platform.OS === "ios" ? "&" : "?";
+    Linking.openURL(`sms:${phone}${sep}body=${encodeURIComponent(message)}`).catch(
+      () => {
+        Alert.alert("SMS unavailable", "Could not open the messaging app.");
+      },
+    );
   };
 
   const sendWhatsApp = async () => {
@@ -171,6 +199,11 @@ export default function CustomerDetailsScreen() {
   };
 
   /* -------------------- RENDER -------------------- */
+
+  const pendingEntryIds = useMemo(
+    () => new Set(unseenQueued.map((entry) => entry.id)),
+    [unseenQueued],
+  );
 
   const visibleEntries = useMemo<Transaction[]>(() => {
     const queued: Transaction[] = unseenQueued.map((entry) => ({
@@ -216,6 +249,7 @@ export default function CustomerDetailsScreen() {
 
   const renderEntry = ({ item }: { item: Transaction }) => {
     const isCredit = item.type === "credit";
+    const isPendingSync = pendingEntryIds.has(item.id);
     const amountStyle = isCredit
       ? styles.credit
       : item.paymentMethod
@@ -225,15 +259,29 @@ export default function CustomerDetailsScreen() {
     return (
       <Pressable
         style={styles.entryCard}
-        onPress={() => setEditingTransaction(item)}
+        onPress={() => {
+          if (isPendingSync) {
+            Alert.alert(
+              "Pending sync",
+              "This entry is queued offline. Wait for it to sync before editing or deleting.",
+            );
+            return;
+          }
+          setEditingTransaction(item);
+        }}
         accessibilityRole="button"
-        accessibilityLabel={`${item.type} transaction of ${item.amount} rupees on ${new Date(item.createdAt).toLocaleDateString("en-IN")}`}
+        accessibilityLabel={`${item.type} transaction of ${item.amount} rupees on ${new Date(item.createdAt).toLocaleDateString("en-IN")}${isPendingSync ? ", pending sync" : ""}`}
       >
         <View style={{ flex: 1, marginRight: 12 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Text style={[styles.entryAmount, amountStyle]}>
               {formatAmount(item.amount, item.type)}
             </Text>
+            {isPendingSync && (
+              <View style={styles.sampleBadge}>
+                <Text style={styles.sampleText}>PENDING</Text>
+              </View>
+            )}
             {item.paymentMethod && (
               <View style={styles.methodBadge}>
                 <Text style={styles.methodText}>
@@ -262,12 +310,18 @@ export default function CustomerDetailsScreen() {
                     : styles.settled,
               ]}
             >
+              {Number(item.runningBalance) < 0 ? "-" : ""}
               {formatCurrency(Math.abs(Number(item.runningBalance || 0)))}
+              {Number(item.runningBalance) < 0 ? " (Advance)" : ""}
             </Text>
           )}
           {item.note ? <Text style={styles.entryNote}>{item.note}</Text> : null}
         </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.inkFaint} />
+        <Ionicons
+          name={isPendingSync ? "cloud-upload-outline" : "chevron-forward"}
+          size={18}
+          color={colors.inkFaint}
+        />
       </Pressable>
     );
   };
@@ -280,10 +334,14 @@ export default function CustomerDetailsScreen() {
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
         <View style={styles.headerRow}>
           <Pressable
-            onPress={() => router.replace("/(tabs)/customers")}
+            onPress={() =>
+              router.canGoBack()
+                ? router.back()
+                : router.replace("/(tabs)/customers")
+            }
             style={styles.backBtn}
             accessibilityRole="button"
-            accessibilityLabel="Back to customers"
+            accessibilityLabel="Go back"
           >
             <Ionicons name="arrow-back" size={24} color={colors.ink} />
           </Pressable>
@@ -315,7 +373,13 @@ export default function CustomerDetailsScreen() {
 
         {/* Balance Card */}
         <View style={styles.balanceCard}>
-          <Text style={styles.balanceLabel}>Balance</Text>
+          <Text style={styles.balanceLabel}>
+            {balance.balance > 0
+              ? "Receivable (They owe you)"
+              : balance.balance < 0
+                ? "Advance · Payable (You owe)"
+                : "Balance (Settled)"}
+          </Text>
           <Text
             style={[
               styles.balanceAmount,
@@ -326,7 +390,7 @@ export default function CustomerDetailsScreen() {
                   : styles.settled,
             ]}
           >
-            ₹{Math.abs(balance.balance).toFixed(2)}
+            {balance.balance < 0 ? "-" : ""}₹{Math.abs(balance.balance).toFixed(2)}
           </Text>
 
           <View style={styles.balanceMeta}>
@@ -520,6 +584,20 @@ export default function CustomerDetailsScreen() {
           </Text>
         </Pressable>
 
+        {collectionEnabled && (
+          <Pressable
+            onPress={() => router.replace("/(tabs)/collection")}
+            style={styles.bottomTabItem}
+            accessibilityRole="button"
+            accessibilityLabel="Collection tab"
+          >
+            <Ionicons name="wallet-outline" size={24} color={colors.inkMuted} />
+            <Text style={[styles.bottomTabLabel, { color: colors.inkMuted }]}>
+              Collect
+            </Text>
+          </Pressable>
+        )}
+
         <Pressable
           onPress={() => router.replace("/(tabs)/profile")}
           style={styles.bottomTabItem}
@@ -544,7 +622,8 @@ export default function CustomerDetailsScreen() {
             data: {
               amount,
               type,
-              note: note || undefined,
+              // Send empty string explicitly so clearing an existing note persists.
+              note,
               paymentMethod: paymentMethod ?? null,
             },
           });
@@ -561,10 +640,16 @@ export default function CustomerDetailsScreen() {
         message="This action cannot be undone."
         confirmText="Delete"
         onConfirm={async () => {
-          if (deleteEntryId) {
-            await deleteTransactionMutation.mutateAsync(deleteEntryId);
-          }
           setShowDeleteConfirm(false);
+          if (!deleteEntryId) return;
+          try {
+            await deleteTransactionMutation.mutateAsync(deleteEntryId);
+          } catch (err) {
+            Alert.alert(
+              "Delete failed",
+              err instanceof Error ? err.message : "Could not delete transaction",
+            );
+          }
         }}
         onCancel={() => setShowDeleteConfirm(false)}
       />

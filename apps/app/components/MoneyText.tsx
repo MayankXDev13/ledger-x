@@ -41,6 +41,7 @@ export function MoneyText({
   adjustsFontSizeToFit,
   minimumFontScale,
 }: MoneyTextProps) {
+  const resolvedSign = sign ?? (value < 0 ? "-" : "");
   return (
     <Text
       numberOfLines={numberOfLines}
@@ -49,7 +50,7 @@ export function MoneyText({
       className={cn(SIZE_CLASS[size], TONE_CLASS[tone], className)}
       style={{ fontVariant: ["tabular-nums"] }}
     >
-      {sign ?? ""}
+      {resolvedSign}
       {formatCurrency(Math.abs(value))}
     </Text>
   );

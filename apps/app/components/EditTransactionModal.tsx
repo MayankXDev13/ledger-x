@@ -13,7 +13,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { PaymentMethodSelector } from "@/components/PaymentMethodSelector";
 import type { PaymentMethod, Transaction } from "@/lib/api";
 import { parseWholeRupeAmount } from "@/lib/amount";
-import { colors } from "@/lib/theme";
+import { useAppearance } from "@/lib/appearance-provider";
 import { announce } from "@/lib/announce";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -39,6 +39,7 @@ export function EditTransactionModal({
   onDelete,
 }: EditTransactionModalProps) {
   const insets = useSafeAreaInsets();
+  const { colors, themeVars } = useAppearance();
   const [amount, setAmount] = useState("");
   const [type, setType] = useState<"credit" | "debit">("credit");
   const [note, setNote] = useState("");
@@ -52,8 +53,9 @@ export function EditTransactionModal({
       setType(transaction.type);
       setNote(transaction.note || "");
       setPaymentMethod(transaction.paymentMethod ?? null);
+      setError(null);
     }
-  }, [transaction]);
+  }, [transaction, visible]);
 
   const handleSave = async () => {
     if (!transaction) return;
@@ -75,6 +77,11 @@ export function EditTransactionModal({
         paymentMethod,
       );
       onClose();
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Could not save transaction";
+      setError(msg);
+      announce(msg);
     } finally {
       setSaving(false);
     }
@@ -97,6 +104,7 @@ export function EditTransactionModal({
     >
       <KeyboardAvoidingView
         className="flex-1 bg-bg"
+        style={themeVars}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <View

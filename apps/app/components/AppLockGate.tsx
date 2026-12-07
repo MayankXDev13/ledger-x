@@ -15,11 +15,18 @@ import {
   loadAttemptState,
   resetAttempts,
   saveAttemptState,
+  subscribeLockChange,
   verifyPin,
 } from "@/lib/app-lock";
-import { isLocked, recordFailure } from "@/lib/app-lock-core";
+import {
+  isLocked,
+  nextBackgroundedAt,
+  recordFailure,
+  shouldRelock,
+} from "@/lib/app-lock-core";
 import { useAuth } from "@/hooks/useAuth";
-import { colors } from "@/lib/theme";
+import { useAppearance } from "@/lib/appearance-provider";
+import { BrandLogo } from "@/components/BrandLogo";
 import { announce } from "@/lib/announce";
 
 const AUTO_LOCK_MS = 60_000;
@@ -38,15 +45,19 @@ const AUTO_LOCK_MS = 60_000;
  */
 export function AppLockGate({ children }: { children: React.ReactNode }) {
   const { session, loading } = useAuth();
+  const { colors } = useAppearance();
   const [checking, setChecking] = useState(true);
   const [locked, setLocked] = useState(false);
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [cooldownUntil, setCooldownUntil] = useState<number | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [attempts, setAttempts] = useState(0);
   const [bioAvailable, setBioAvailable] = useState(false);
   const [lockOn, setLockOn] = useState(false);
   const backgroundedAt = useRef<number | null>(null);
+  const userId = session?.user.id ?? null;
+  const lastEvaluatedUserId = useRef<string | null | undefined>(undefined);
   // Read inside the AppState listener, which must not be re-subscribed on
   // every session change.
   const sessionRef = useRef(session);
@@ -70,12 +81,17 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     // briefly unlocked in front of ledger content.
     if (loading) return;
 
+    // Only re-lock on cold start or when the signed-in user actually changes —
+    // never on background session revalidations (which would loop iOS biometrics).
+    if (lastEvaluatedUserId.current === userId) return;
+    lastEvaluatedUserId.current = userId;
+
     const enabled = await isLockEnabled();
     setLockOn(enabled);
     // Without a session there is nothing to protect: the lock is removed
     // with the session, so a signed-out app goes straight to the login
     // screen instead of a PIN prompt.
-    if (!enabled || !session) {
+    if (!enabled || !userId) {
       setLocked(false);
       setChecking(false);
       return;
@@ -86,7 +102,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     const biometrics = await LocalAuthentication.hasHardwareAsync();
     const enrolled = await LocalAuthentication.isEnrolledAsync();
     setBioAvailable(biometrics && enrolled);
-  }, [loading, session]);
+  }, [loading, userId]);
 
   const tryBiometrics = useCallback(async () => {
     const result = await LocalAuthentication.authenticateAsync({
@@ -104,24 +120,61 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     evaluate();
   }, [evaluate]);
 
+  // Sync lockOn & biometrics immediately when the user toggles App Lock in Profile.
+  useEffect(() => {
+    return subscribeLockChange((enabled) => {
+      setLockOn(enabled);
+      if (!enabled) {
+        setLocked(false);
+        return;
+      }
+      Promise.all([
+        LocalAuthentication.hasHardwareAsync(),
+        LocalAuthentication.isEnrolledAsync(),
+      ])
+        .then(([biometrics, enrolled]) => setBioAvailable(biometrics && enrolled))
+        .catch(() => setBioAvailable(false));
+    });
+  }, []);
+
+  // Live 1-second tick while a wrong-PIN cooldown is active so the countdown
+  // updates and the Unlock button re-enables automatically when it expires.
+  useEffect(() => {
+    if (cooldownUntil === null) return;
+    setNowMs(Date.now());
+    if (cooldownUntil <= Date.now()) {
+      setCooldownUntil(null);
+      return;
+    }
+    const timer = setInterval(() => {
+      const current = Date.now();
+      setNowMs(current);
+      if (current >= cooldownUntil) {
+        setCooldownUntil(null);
+        setError(null);
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [cooldownUntil]);
+
   // Auto-lock on background past the timer.
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") {
-        const bgAt = backgroundedAt.current;
-        backgroundedAt.current = null;
-        if (bgAt !== null && Date.now() - bgAt >= AUTO_LOCK_MS) {
-          isLockEnabled().then((enabled) => {
-            // A signed-out app has no lock to return to.
-            if (enabled && sessionRef.current) {
-              setLocked(true);
-              setPin("");
-              setError(null);
-            }
-          });
-        }
-      } else if (state === "background" || state === "inactive") {
-        backgroundedAt.current = Date.now();
+      const now = Date.now();
+      const transition = nextBackgroundedAt(backgroundedAt.current, state, now);
+      backgroundedAt.current = transition.next;
+      if (
+        transition.shouldCheckRelock &&
+        shouldRelock(transition.elapsedSince, now, { autoLockMs: AUTO_LOCK_MS })
+      ) {
+        isLockEnabled().then((enabled) => {
+          // A signed-out app has no lock to return to.
+          if (enabled && sessionRef.current) {
+            setLocked(true);
+            setPin("");
+            setError(null);
+          }
+        });
       }
     });
 
@@ -129,7 +182,9 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   }, []);
 
   const submitPin = async () => {
+    if (pin.length < 4) return;
     const now = Date.now();
+    if (cooldownUntil !== null && cooldownUntil > now) return;
     const state = await loadAttemptState();
 
     if (isLocked(state, now)) {
@@ -172,7 +227,7 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   if (!locked) return <>{children}</>;
 
   const cooldownRemaining =
-    cooldownUntil !== null ? Math.max(0, cooldownUntil - Date.now()) : 0;
+    cooldownUntil !== null ? Math.max(0, cooldownUntil - nowMs) : 0;
 
   return (
     <View
@@ -184,20 +239,8 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
       }}
     >
       <View style={{ alignItems: "center", marginBottom: 28 }}>
-        <View
-          style={{
-            width: 64,
-            height: 64,
-            borderRadius: 20,
-            backgroundColor: "rgba(234, 88, 12, 0.10)",
-            borderWidth: 1,
-            borderColor: "rgba(234, 88, 12, 0.25)",
-            alignItems: "center",
-            justifyContent: "center",
-            marginBottom: 16,
-          }}
-        >
-          <Ionicons name="lock-closed" size={28} color={colors.brand} />
+        <View style={{ marginBottom: 16 }}>
+          <BrandLogo size={58} />
         </View>
         <Text style={{ color: colors.ink, fontSize: 20, fontWeight: "700" }}>
           Ledger-X is locked

@@ -1,4 +1,5 @@
 import type { JsonSchema } from "./schema";
+import { LOGO_VARIANT_IDS, THEME_PALETTE_IDS } from "../../src/validators";
 
 const uuid: JsonSchema = { type: "string", format: "uuid" };
 const dateTime: JsonSchema = { type: "string", format: "date-time" };
@@ -26,6 +27,14 @@ const transactionType: JsonSchema = { type: "string", enum: ["credit", "debit"] 
 const paymentMethod: JsonSchema = {
   type: "string",
   enum: ["cash", "upi", "other"],
+};
+const themePalette: JsonSchema = {
+  type: "string",
+  enum: [...THEME_PALETTE_IDS],
+};
+const logoVariant: JsonSchema = {
+  type: "string",
+  enum: [...LOGO_VARIANT_IDS],
 };
 
 const customer = object(
@@ -239,12 +248,16 @@ export const MODELS: Record<string, JsonSchema> = {
     {
       upiId: nullable({ type: "string" }),
       payeeName: nullable({ type: "string" }),
+      themePalette: nullable(themePalette),
+      logoVariant: nullable(logoVariant),
       onboardingCompletedAt: nullable(dateTime),
       onboardingDismissedAt: nullable(dateTime),
     },
     [
       "upiId",
       "payeeName",
+      "themePalette",
+      "logoVariant",
       "onboardingCompletedAt",
       "onboardingDismissedAt",
     ],

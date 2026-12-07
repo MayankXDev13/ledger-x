@@ -64,9 +64,12 @@ import { TransactionDialog } from "@/components/transactions/TransactionDialog";
 import { TOTAL_OUTSTANDING_LABEL } from "@/lib/labels";
 import { paymentMethodLabel } from "@/lib/payments";
 import {
+  formatBalance,
   formatCurrency,
   formatCompactCurrency,
+  formatMonthLabel,
   formatSignedCompactCurrency,
+  formatSignedCurrency,
 } from "@/lib/format";
 import { buildRecentChartData } from "@/lib/dashboard-charts";
 import { moneyPresentation, moneyTextClass } from "@/lib/money";
@@ -97,13 +100,7 @@ function getGreeting() {
 }
 
 function monthLabel(month: string) {
-  try {
-    const d = new Date(`${month}-01T00:00:00Z`);
-    if (isNaN(d.getTime())) return month;
-    return format(d, "MMM yy");
-  } catch {
-    return month;
-  }
+  return formatMonthLabel(month);
 }
 
 /* ── Metric Card ── */
@@ -306,7 +303,7 @@ export default function DashboardPage() {
   );
 
   return (
-    <div className="flex flex-col gap-6 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto w-full fade-up">
+    <div className="flex flex-col gap-6 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto w-full fade-up pb-24 lg:pb-8">
       {/* ─── Header ─── */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div>
@@ -367,11 +364,13 @@ export default function DashboardPage() {
             <Skeleton className="h-9 w-40 mt-2" />
           ) : (
             <p className="text-3xl font-bold text-foreground tabular-nums mt-2">
-              {metrics ? formatCurrency(metrics.totalBalance) : "—"}
+              {metrics ? formatBalance(metrics.totalBalance) : "—"}
             </p>
           )}
           <p className="text-xs text-muted-foreground mt-1">
-            Across {metrics ? metrics.totalCustomers : "—"} customers owing you
+            {metrics && metrics.totalBalance < 0
+              ? `Net advance payable across ${metrics.totalCustomers} customers`
+              : `Across ${metrics ? metrics.totalCustomers : "—"} customers`}
           </p>
           <div className="mt-4 grid grid-cols-2 gap-2">
             <Button
@@ -401,7 +400,12 @@ export default function DashboardPage() {
           <div className="px-4 py-3">
             <p className="text-xs font-semibold text-muted-foreground">Monthly net</p>
             <p className="text-lg font-bold text-foreground tabular-nums mt-0.5">
-              {metrics ? formatCurrency(metrics.monthlyNet) : "—"}
+              {metrics
+                ? formatSignedCurrency(
+                    metrics.monthlyNet,
+                    metrics.monthlyNet > 0 ? "+" : metrics.monthlyNet < 0 ? "−" : "",
+                  )
+                : "—"}
             </p>
           </div>
         </div>
@@ -411,7 +415,7 @@ export default function DashboardPage() {
       <div className="hidden lg:grid lg:grid-cols-3 gap-4">
         <MetricCard
           title={TOTAL_OUTSTANDING_LABEL}
-          value={metrics ? formatCurrency(metrics.totalBalance) : "—"}
+          value={metrics ? formatBalance(metrics.totalBalance) : "—"}
           icon={DollarSign}
           trend={
             metrics?.totalBalance
@@ -420,7 +424,11 @@ export default function DashboardPage() {
                 : "down"
               : "neutral"
           }
-          trendLabel="Across active customers"
+          trendLabel={
+            metrics && metrics.totalBalance < 0
+              ? "Net advance payable to customers"
+              : "Across active customers"
+          }
           accent={{
             bg: "bg-primary/10",
             icon: "bg-primary/15 text-primary",
@@ -443,7 +451,14 @@ export default function DashboardPage() {
         />
         <MetricCard
           title="Monthly Net"
-          value={metrics ? formatCurrency(metrics.monthlyNet) : "—"}
+          value={
+            metrics
+              ? formatSignedCurrency(
+                  metrics.monthlyNet,
+                  metrics.monthlyNet > 0 ? "+" : metrics.monthlyNet < 0 ? "−" : "",
+                )
+              : "—"
+          }
           icon={Activity}
           trend={
             metrics?.monthlyNet
@@ -452,7 +467,13 @@ export default function DashboardPage() {
                 : "down"
               : "neutral"
           }
-          trendLabel="This month's net flow"
+          trendLabel={
+            metrics && metrics.monthlyNet > 0
+              ? "Net credit added this month"
+              : metrics && metrics.monthlyNet < 0
+                ? "Net payments collected this month"
+                : "Balanced this month"
+          }
           accent={{
             bg: "bg-muted",
             icon: "bg-muted text-foreground",
@@ -689,7 +710,7 @@ export default function DashboardPage() {
                     <span
                       className="w-2 h-2 rounded-sm shrink-0"
                       style={{
-                        backgroundColor:
+                        backgroundImage:
                           "repeating-linear-gradient(45deg, var(--chart-2) 0 2px, transparent 2px 4px)",
                         boxShadow: "inset 0 0 0 1px var(--chart-2)",
                       }}
@@ -738,7 +759,7 @@ export default function DashboardPage() {
                 <span
                   className="w-2 h-2 rounded-sm shrink-0"
                   style={{
-                    backgroundColor:
+                    backgroundImage:
                       "repeating-linear-gradient(45deg, var(--chart-2) 0 2px, transparent 2px 4px)",
                     boxShadow: "inset 0 0 0 1px var(--chart-2)",
                   }}
@@ -931,7 +952,7 @@ export default function DashboardPage() {
                                 Payment received
                               </th>
                               <th scope="col" className="px-4 py-3 text-right font-semibold text-muted-foreground">
-                                Net Flow
+                                Cash Net (Paid − Credit)
                               </th>
                             </tr>
                           </thead>
@@ -1077,6 +1098,11 @@ export default function DashboardPage() {
             <CardContent className="px-5 pb-4">
               {analyticsLoading ? (
                 <Skeleton className="h-16 w-full" />
+              ) : analyticsError ? (
+                <QueryErrorState
+                  title="Could not load receivables aging"
+                  onRetry={() => refetchAnalytics()}
+                />
               ) : (
                 <div className="grid grid-cols-3 gap-2">
                   {(

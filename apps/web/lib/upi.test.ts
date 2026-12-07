@@ -43,6 +43,17 @@ describe("UPI intent builder", () => {
     expect(buildUpiQrPayload(request)).toBe(buildUpiUri(request));
   });
 
+  it("omits am when amount is absent or non-positive for shop-wide QR (M14)", () => {
+    const uri = buildUpiUri({
+      upiId: "shop@upi",
+      payeeName: "Shop",
+    });
+
+    expect(uri).not.toContain("am=");
+    expect(uri).toContain("pa=shop%40upi");
+    expect(uri).toContain("cu=INR");
+  });
+
   it("validates VPA shape", () => {
     expect(isValidUpiId("ramesh@okhdfcbank")).toBe(true);
     expect(isValidUpiId("not-a-vpa")).toBe(false);

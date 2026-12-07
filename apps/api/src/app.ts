@@ -48,7 +48,7 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
       },
       allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
       allowHeaders: ["Content-Type", "Authorization"],
-      exposeHeaders: ["set-auth-token"],
+      exposeHeaders: ["set-auth-token", "Content-Disposition"],
       credentials: true,
     }),
   );
@@ -81,6 +81,12 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
     "/dashboard/*",
     "/collection/*",
     "/statements/*",
+    "/exports/*",
+    "/account/*",
+    "/audit-logs/*",
+    "/settings/*",
+    "/books/*",
+    "/auth/me",
   ]) {
     app.use(path, noStoreLedgerGet);
   }
@@ -93,7 +99,10 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
   // causes state_mismatch when web and API are on different domains.
   app.get("/api/auth/redirect/google", async (ctx) => {
     const callbackURL =
-      ctx.req.query("callbackURL") || trustedOrigins(ctx.env)[0] || "/";
+      ctx.req.query("callbackURL") ||
+      ctx.env.WEB_APP_URL?.trim() ||
+      trustedOrigins(ctx.env)[0] ||
+      "/";
     const errorCallbackURL = resolveErrorCallbackURL(
       ctx.req.query("errorCallbackURL"),
       ctx.env,
@@ -115,15 +124,31 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
         },
       );
       const res = await auth.handler(internalReq);
-      // Forward the state cookie to the real browser response and redirect.
-      const googleURL =
-        res.headers.get("location") ||
-        (await (res.json() as Promise<{ url?: string }>).then((d) => d.url));
-      if (!googleURL) return ctx.json({ error: "OAuth init failed" }, 500);
+      // Forward all state cookies to the real browser response and redirect.
+      let googleURL = res.headers.get("location");
+      if (!googleURL && res.ok) {
+        googleURL = await res
+          .json()
+          .then((d) => (d as { url?: string })?.url ?? null)
+          .catch(() => null);
+      }
+      if (!googleURL) {
+        return ctx.json({ error: "OAuth init failed" }, res.status >= 400 && res.status < 500 ? (res.status as 400) : 500);
+      }
 
       const headers = new Headers();
-      const setCookie = res.headers.get("set-cookie");
-      if (setCookie) headers.set("set-cookie", setCookie);
+      const rawHeaders = res.headers as Headers & {
+        getSetCookie?: () => string[];
+      };
+      const setCookies =
+        typeof rawHeaders.getSetCookie === "function"
+          ? rawHeaders.getSetCookie()
+          : res.headers.get("set-cookie")
+            ? [res.headers.get("set-cookie")!]
+            : [];
+      for (const cookie of setCookies) {
+        headers.append("set-cookie", cookie);
+      }
       headers.set("location", googleURL);
       return new Response(null, { status: 302, headers });
     } finally {
@@ -154,6 +179,8 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
         if (token && location) {
           const sep = location.includes("#") ? "&" : "#";
           const newHeaders = new Headers(res.headers);
+          newHeaders.set("Cache-Control", "no-store");
+          newHeaders.set("Pragma", "no-cache");
           newHeaders.set(
             "location",
             `${location}${sep}token=${encodeURIComponent(token)}`,

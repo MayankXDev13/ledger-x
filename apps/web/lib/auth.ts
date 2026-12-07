@@ -68,15 +68,27 @@ export async function loadSession(): Promise<SessionUser | null> {
   };
 }
 
+export const UNAUTHORIZED_EVENT = "ledgerx:unauthorized";
+
+export function notifyUnauthorized() {
+  setToken(null);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT));
+  }
+}
+
 export async function logout() {
   const token = getToken();
   try {
-    if (token) {
-      await fetch(`${baseUrl()}/auth/logout`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-    }
+    await Promise.allSettled([
+      token
+        ? fetch(`${baseUrl()}/auth/logout`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+          })
+        : Promise.resolve(),
+      authClient.signOut(),
+    ]);
   } finally {
     setToken(null);
   }

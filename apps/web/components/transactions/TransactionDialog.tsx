@@ -129,6 +129,8 @@ export function TransactionDialog({
   };
 
   useEffect(() => {
+    setSubmitError(null);
+    setSelectedCustomerId("");
     if (transaction) {
       form.reset({
         amount: transaction.amount,
@@ -377,7 +379,7 @@ export function TransactionDialog({
                 "flex-1 h-10 font-bold transition-all",
                 isCredit
                   ? "bg-gradient-to-r from-brand-fill to-brand-deep text-primary-foreground hover:opacity-90"
-                  : "bg-gradient-to-r from-positive to-positive/80 text-white hover:opacity-90"
+                  : "bg-positive text-primary-foreground dark:text-background hover:opacity-90"
               )}
             >
               {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />}

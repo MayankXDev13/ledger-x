@@ -65,8 +65,14 @@ function oklchToRgb(l: number, c: number, h: number): Rgb {
   const bl =
     -0.0041960863 * l3 - 0.7034186147 * m3 + 1.707614701 * s3;
 
+  const toSrgb = (v: number) => {
+    const clamped = Math.max(0, Math.min(1, v));
+    return clamped <= 0.0031308
+      ? 12.92 * clamped
+      : 1.055 * Math.pow(clamped, 1 / 2.4) - 0.055;
+  };
   const clamp = (value: number) =>
-    Math.max(0, Math.min(255, Math.round(value * 255)));
+    Math.max(0, Math.min(255, Math.round(toSrgb(value) * 255)));
 
   return { r: clamp(r), g: clamp(g), b: clamp(bl) };
 }
@@ -99,10 +105,10 @@ function readTokens(css: string): Map<string, string> {
 }
 
 function block(css: string, selector: string): string {
-  const start = css.indexOf(selector);
-  if (start === -1) return "";
-  const open = css.indexOf("{", start);
-  if (open === -1) return "";
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = new RegExp(`(?:^|\\n)\\s*${escaped}\\s*\\{`).exec(css);
+  if (!match) return "";
+  const open = match.index + match[0].length - 1;
   let depth = 0;
   for (let i = open; i < css.length; i += 1) {
     if (css[i] === "{") depth += 1;

@@ -2,18 +2,23 @@ import { createContext, useCallback, useContext, useMemo, type ReactNode } from 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { settingsApi, type UserSettings } from "@/lib/api";
 import { settingsKeys } from "@/hooks/query-keys";
+import { useAuth } from "@/hooks/useAuth";
+
+export interface SettingsUpdatePayload {
+  upiId?: string | null;
+  payeeName?: string | null;
+  themePalette?: string | null;
+  logoVariant?: string | null;
+  onboardingCompleted?: boolean;
+  onboardingDismissed?: boolean;
+}
 
 export interface SettingsValue {
   settings: UserSettings | null;
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
-  update: (data: {
-    upiId?: string | null;
-    payeeName?: string | null;
-    onboardingCompleted?: boolean;
-    onboardingDismissed?: boolean;
-  }) => Promise<UserSettings>;
+  update: (data: SettingsUpdatePayload) => Promise<UserSettings>;
 }
 
 const SettingsContext = createContext<SettingsValue | null>(null);
@@ -26,9 +31,11 @@ const SettingsContext = createContext<SettingsValue | null>(null);
  */
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
+  const { session } = useAuth();
   const query = useQuery({
     queryKey: settingsKeys.detail(),
     queryFn: settingsApi.get,
+    enabled: Boolean(session),
   });
 
   const mutation = useMutation({
@@ -44,12 +51,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, [query.refetch]);
 
   const update = useCallback(
-    async (data: {
-      upiId?: string | null;
-      payeeName?: string | null;
-      onboardingCompleted?: boolean;
-      onboardingDismissed?: boolean;
-    }) => mutation.mutateAsync(data),
+    async (data: SettingsUpdatePayload) => mutation.mutateAsync(data),
     [mutation.mutateAsync],
   );
 
@@ -61,13 +63,13 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<SettingsValue>(
     () => ({
-      settings: query.data ?? null,
-      loading: query.isLoading,
-      error: errorMessage,
+      settings: session ? (query.data ?? null) : null,
+      loading: Boolean(session) && query.isLoading,
+      error: session ? errorMessage : null,
       refresh,
       update,
     }),
-    [query.data, query.isLoading, errorMessage, refresh, update],
+    [session, query.data, query.isLoading, errorMessage, refresh, update],
   );
 
   return (

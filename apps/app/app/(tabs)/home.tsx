@@ -25,9 +25,10 @@ import { Button } from "@/components/Button";
 import { MoneyText } from "@/components/MoneyText";
 import { AgingLegend, AgingStrip } from "@/components/AgingStrip";
 import { SectionHeader } from "@/components/SectionHeader";
+import { BrandLogo } from "@/components/BrandLogo";
 import { useOfflineQueue } from "@/hooks/useOfflineQueue";
-import { colors } from "@/lib/theme";
-import { usePressable } from "@/lib/press-feedback";
+import { useAppearance } from "@/lib/appearance-provider";
+import { pressFeedbackStyle } from "@/lib/press-feedback";
 
 const MONTH_LABELS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -84,7 +85,7 @@ function HomeSkeleton() {
 
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
-  const press = usePressable();
+  const { colors } = useAppearance();
   const { session, loading: authLoading } = useAuth();
   const { outstanding, items, syncing, isOnline, retry, discard, queuedEntries } =
     useOfflineQueue();
@@ -145,7 +146,11 @@ export default function DashboardScreen() {
       (sum, entry) => sum + (entry.type === "credit" ? entry.amount : -entry.amount),
       0,
     );
-  const totalReceivables = (analytics?.totalReceivables ?? 0) + pendingNet;
+  const totalReceivables = Math.max(
+    0,
+    (analytics?.totalReceivables ?? 0) + pendingNet,
+  );
+  const netBalance = (metrics?.totalBalance ?? 0) + pendingNet;
   const aging = analytics?.aging ?? { "0-30": 0, "31-60": 0, "60+": 0 };
   const maxTrend = Math.max(
     1,
@@ -188,13 +193,16 @@ export default function DashboardScreen() {
         }
       >
         <View className="flex-row items-start justify-between">
-          <View>
-            <Text className="font-mukta-black text-[24px] leading-[30px] text-ink">
-              Ledger-<Text className="text-brand-primary">X</Text>
-            </Text>
-            <Text className="mt-0.5 font-mukta text-[15px] text-ink-muted">
-              Namaste, {firstName}
-            </Text>
+          <View className="flex-row items-center gap-3">
+            <BrandLogo size={36} />
+            <View>
+              <Text className="font-mukta-black text-[24px] leading-[30px] text-ink">
+                Ledger-<Text className="text-brand-primary-text">X</Text>
+              </Text>
+              <Text className="mt-0.5 font-mukta text-[15px] text-ink-muted">
+                Namaste, {firstName}
+              </Text>
+            </View>
           </View>
           <Text className="mt-1 font-plex text-[11px] uppercase tracking-[1.5px] text-ink-muted">
             {format(new Date(), "d MMM").toUpperCase()}
@@ -273,7 +281,11 @@ export default function DashboardScreen() {
                 />
               </StatColumn>
               <StatColumn label="Net balance">
-                <MoneyText value={metrics?.totalBalance ?? 0} numberOfLines={1} />
+                <MoneyText
+                  value={netBalance}
+                  tone={netBalance < 0 ? "positive" : "default"}
+                  numberOfLines={1}
+                />
               </StatColumn>
             </View>
 
@@ -281,9 +293,7 @@ export default function DashboardScreen() {
             <View className="mt-5 flex-row gap-3">
               <Pressable
                 onPress={() => setQuickEntryType("credit")}
-                onPressIn={press.onPressIn}
-                onPressOut={press.onPressOut}
-                style={press.animatedStyle}
+                style={pressFeedbackStyle()}
                 className="min-h-[52px] flex-1 flex-row items-center justify-center gap-1 rounded-xl bg-brand-primary-fill px-4 active:opacity-80"
                 accessibilityRole="button"
                 accessibilityLabel="You Gave (Udhar)"
@@ -295,9 +305,7 @@ export default function DashboardScreen() {
               </Pressable>
               <Pressable
                 onPress={() => setQuickEntryType("debit")}
-                onPressIn={press.onPressIn}
-                onPressOut={press.onPressOut}
-                style={press.animatedStyle}
+                style={pressFeedbackStyle()}
                 className="min-h-[52px] flex-1 items-center justify-center rounded-xl border border-line bg-surface px-4 active:opacity-80"
                 accessibilityRole="button"
                 accessibilityLabel="You Got (Payment)"

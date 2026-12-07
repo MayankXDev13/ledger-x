@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, getTableColumns, isNull } from "drizzle-orm";
 import { customers, transactions } from "../db/schema";
 import {
   csvResponse,
@@ -8,6 +8,7 @@ import {
   toCsv,
 } from "../lib/csv";
 import { writeAudit } from "../lib/audit";
+import { assertUuid } from "../validators";
 import type { AppEnv } from "../types/hono";
 
 const exportsApp = new Hono<AppEnv>();
@@ -61,7 +62,10 @@ exportsApp.get("/customers.csv", async (ctx) => {
 exportsApp.get("/transactions.csv", async (ctx) => {
   const user = ctx.get("user");
   const { withDb } = ctx.get("deps");
-  const customerId = ctx.req.query("customerId");
+  const rawCustomerId = ctx.req.query("customerId");
+  const customerId = rawCustomerId
+    ? assertUuid(rawCustomerId, "customerId")
+    : undefined;
 
   const [txRows, customerRows] = await withDb(ctx, async (db) => {
     const conditions = [
@@ -75,15 +79,16 @@ exportsApp.get("/transactions.csv", async (ctx) => {
 
     const txRows = (
       await db
-        .select()
+        .select(getTableColumns(transactions))
         .from(transactions)
-        .where(and(...conditions))
+        .innerJoin(customers, eq(transactions.customerId, customers.id))
+        .where(and(...conditions, isNull(customers.deletedAt)))
     ).filter((row) => isExportable(row));
 
     const customerRows = await db
       .select({ id: customers.id, name: customers.name })
       .from(customers)
-      .where(eq(customers.userId, user.id));
+      .where(and(eq(customers.userId, user.id), isNull(customers.deletedAt)));
 
     return [txRows, customerRows] as const;
   });
@@ -91,6 +96,7 @@ exportsApp.get("/transactions.csv", async (ctx) => {
   const customerNames = new Map(
     customerRows.map((customer) => [customer.id, customer.name]),
   );
+  const activeTxRows = txRows.filter((row) => customerNames.has(row.customerId));
 
   const targetCustomer = customerId
     ? customerRows.find((c) => c.id === customerId)
@@ -119,7 +125,7 @@ exportsApp.get("/transactions.csv", async (ctx) => {
       "created_at",
       "updated_at",
     ],
-    txRows.map((transaction) => [
+    activeTxRows.map((transaction) => [
       transaction.id,
       transaction.customerId,
       customerNames.get(transaction.customerId) ?? "",

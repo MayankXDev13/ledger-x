@@ -12,7 +12,7 @@ describe("authenticated ledger GET Cache-Control", () => {
     const app = makeTestApp({ withDb: fakeWithDb(db) });
     const res = await requestApp(
       app,
-      "/transactions/customers/customer-1/transactions",
+      "/transactions/customers/11111111-1111-4111-8111-111111111111/transactions",
       { headers: authHeaders() },
     );
 
@@ -47,5 +47,20 @@ describe("authenticated ledger GET Cache-Control", () => {
 
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("sets Cache-Control: no-store on /auth/me, /books, /audit-logs, and /exports (L2)", async () => {
+    const db = new FakeDb();
+    db.queueSelect({ id: "b1", userId: "user-1", name: "Default", isDefault: true });
+    db.queueSelect();
+    db.queueSelect();
+
+    const app = makeTestApp({ withDb: fakeWithDb(db) });
+
+    for (const url of ["/auth/me", "/books", "/audit-logs", "/exports/customers.csv"]) {
+      const res = await requestApp(app, url, { headers: authHeaders() });
+      expect(res.status).toBe(200);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+    }
   });
 });

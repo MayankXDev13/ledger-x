@@ -17,6 +17,14 @@ export function formatSignedCurrency(value: number, sign: "+" | "−" | ""): str
   return `${sign}${formatCurrency(value)}`;
 }
 
+/**
+ * Formats a ledger balance preserving a minus sign for negative (advance/payable)
+ * balances, e.g. `₹500`, `₹0`, or `−₹500`.
+ */
+export function formatBalance(value: number): string {
+  return value < 0 ? `−${formatCurrency(value)}` : formatCurrency(value);
+}
+
 /** Compact axis/summary form, e.g. `₹12k`. */
 export function formatCompactCurrency(value: number): string {
   const abs = Math.abs(value);

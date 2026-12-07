@@ -44,7 +44,7 @@ export function moneyPresentation(entry: MoneyInput): MoneyPresentation {
   if (isPaymentEntry({ type: entry.type, paymentMethod: entry.paymentMethod })) {
     return { tone: "paid", sign: "−", label: "Payment received" };
   }
-  if (entry.ageDays !== undefined && entry.ageDays >= OVERDUE_AFTER_DAYS) {
+  if (entry.ageDays !== undefined && entry.ageDays > OVERDUE_AFTER_DAYS) {
     return { tone: "overdue", sign: "−", label: "Overdue" };
   }
   return { tone: "debit", sign: "−", label: "Debit" };
@@ -57,7 +57,7 @@ export function moneyPresentation(entry: MoneyInput): MoneyPresentation {
  * is never used here: it is an action colour, not a money colour.
  */
 export function balanceTone(ageDays: number | null | undefined): "neutral" | "danger" {
-  return ageDays != null && ageDays >= OVERDUE_AFTER_DAYS ? "danger" : "neutral";
+  return ageDays != null && ageDays > OVERDUE_AFTER_DAYS ? "danger" : "neutral";
 }
 
 /** Tailwind text classes for each tone. Emerald is reserved for `paid`. */

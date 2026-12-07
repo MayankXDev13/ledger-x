@@ -22,9 +22,9 @@ export type FeatureFlags = Record<string, boolean>;
 /**
  * Reads the feature-flag registry.
  *
- * A read that fails — the table before the migration ran, a database blip —
- * resolves every flag to enabled: a transient failure must never hide a
- * working feature. The failure is logged so the operator can see it.
+ * A read that fails — e.g. a database blip — resolves every flag to disabled
+ * (fail-closed) so disabled or destructive features like account deletion are
+ * never accidentally opened during an outage.
  */
 export async function readFeatureFlags(db: Db): Promise<FeatureFlags> {
   try {
@@ -44,9 +44,9 @@ export async function readFeatureFlags(db: Db): Promise<FeatureFlags> {
 
     return flags;
   } catch (error) {
-    console.error("feature flags: registry read failed, failing open", error);
+    console.error("feature flags: registry read failed, failing closed", error);
     return Object.fromEntries(
-      FEATURE_FLAG_KEYS.map((key) => [key, true]),
+      FEATURE_FLAG_KEYS.map((key) => [key, false]),
     ) as FeatureFlags;
   }
 }

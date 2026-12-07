@@ -150,6 +150,8 @@ export const userSettings = pgTable("user_settings", {
     .references(() => user.id, { onDelete: "cascade" }),
   upiId: text("upi_id"),
   payeeName: text("payee_name"),
+  themePalette: text("theme_palette"),
+  logoVariant: text("logo_variant"),
   onboardingCompletedAt: timestamp("onboarding_completed_at", { mode: "date" }),
   onboardingDismissedAt: timestamp("onboarding_dismissed_at", { mode: "date" }),
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),

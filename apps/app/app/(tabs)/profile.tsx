@@ -31,6 +31,7 @@ import { useSettings } from "@/hooks/useSettings";
 import { useFeatureFlags } from "@/lib/feature-flags-provider";
 import { Button } from "@/components/Button";
 import { SectionHeader } from "@/components/SectionHeader";
+import { AppearancePicker } from "@/components/AppearancePicker";
 import UserAvatar from "@/components/UserAvatar";
 import {
   disableWithPin,
@@ -39,11 +40,12 @@ import {
   setPin,
 } from "@/lib/app-lock";
 import { COOLDOWN_THRESHOLD } from "@/lib/app-lock-core";
-import { colors } from "@/lib/theme";
+import { useAppearance } from "@/lib/appearance-provider";
 import { LOGIN_ROUTE } from "@/lib/routes";
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
+  const { colors } = useAppearance();
   const { session, signOut } = useAuth();
   const { settings, update } = useSettings();
   const { isEnabled } = useFeatureFlags();
@@ -61,7 +63,7 @@ export default function ProfileScreen() {
   const seedSampleMutation = useSeedSampleData();
   const removeSampleMutation = useRemoveSampleData();
 
-  const [activeTab, setActiveTab] = useState<"data" | "security">("data");
+  const [activeTab, setActiveTab] = useState<"data" | "appearance" | "security">("data");
   const [upiId, setUpiId] = useState("");
   const [payeeName, setPayeeName] = useState("");
   const [savingUpi, setSavingUpi] = useState(false);
@@ -227,8 +229,12 @@ export default function ProfileScreen() {
   const handleLogout = async () => {
     if (isLoggingOut) return;
     setIsLoggingOut(true);
-    await signOut();
-    router.replace(LOGIN_ROUTE);
+    try {
+      await signOut();
+      router.replace(LOGIN_ROUTE);
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
   const shareApp = async () => {
@@ -289,7 +295,7 @@ export default function ProfileScreen() {
         <View className="mb-5 flex-row rounded-xl bg-surface-raised p-1 border border-line">
           <Pressable
             onPress={() => setActiveTab("data")}
-            className={`flex-1 flex-row items-center justify-center gap-2 py-2.5 rounded-lg ${
+            className={`flex-1 flex-row items-center justify-center gap-1.5 py-2.5 rounded-lg ${
               activeTab === "data" ? "bg-surface shadow-sm border border-line" : ""
             }`}
             accessibilityRole="tab"
@@ -297,20 +303,41 @@ export default function ProfileScreen() {
           >
             <Ionicons
               name="folder-open-outline"
-              size={16}
+              size={15}
               color={activeTab === "data" ? colors.brand : colors.inkMuted}
             />
             <Text
-              className={`font-mukta-semibold text-[14px] ${
+              className={`font-mukta-semibold text-[13px] ${
                 activeTab === "data" ? "text-ink" : "text-ink-muted"
               }`}
             >
-              Data & Export
+              Data
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setActiveTab("appearance")}
+            className={`flex-1 flex-row items-center justify-center gap-1.5 py-2.5 rounded-lg ${
+              activeTab === "appearance" ? "bg-surface shadow-sm border border-line" : ""
+            }`}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === "appearance" }}
+          >
+            <Ionicons
+              name="color-palette-outline"
+              size={15}
+              color={activeTab === "appearance" ? colors.brand : colors.inkMuted}
+            />
+            <Text
+              className={`font-mukta-semibold text-[13px] ${
+                activeTab === "appearance" ? "text-ink" : "text-ink-muted"
+              }`}
+            >
+              Theme
             </Text>
           </Pressable>
           <Pressable
             onPress={() => setActiveTab("security")}
-            className={`flex-1 flex-row items-center justify-center gap-2 py-2.5 rounded-lg ${
+            className={`flex-1 flex-row items-center justify-center gap-1.5 py-2.5 rounded-lg ${
               activeTab === "security" ? "bg-surface shadow-sm border border-line" : ""
             }`}
             accessibilityRole="tab"
@@ -318,18 +345,21 @@ export default function ProfileScreen() {
           >
             <Ionicons
               name="shield-checkmark-outline"
-              size={16}
+              size={15}
               color={activeTab === "security" ? colors.brand : colors.inkMuted}
             />
             <Text
-              className={`font-mukta-semibold text-[14px] ${
+              className={`font-mukta-semibold text-[13px] ${
                 activeTab === "security" ? "text-ink" : "text-ink-muted"
               }`}
             >
-              Security & Lock
+              Security
             </Text>
           </Pressable>
         </View>
+
+        {/* Tab: Appearance (5 Themes & 5 Logos) */}
+        {activeTab === "appearance" && <AppearancePicker />}
 
         {/* Tab 1: Data & Export */}
         {activeTab === "data" && (

@@ -4,24 +4,27 @@ export type UpiConfig = {
 };
 
 export type UpiRequest = UpiConfig & {
-  /** Amount in whole currency units (rupees), matching ledger entries. */
-  amount: number;
+  /** Optional amount in whole currency units (rupees); omitted for shop-wide QRs. */
+  amount?: number;
   note?: string;
 };
 
 /**
- * Builds a standard UPI intent URI. The amount is always two decimals in
- * rupees. The app never initiates or confirms the payment; the customer's
- * UPI app does that and the user records the payment manually.
+ * Builds a standard UPI intent URI. The amount (when positive) is always two
+ * decimals in rupees; shop-wide QRs omit `am` so the customer enters their own
+ * amount.
  */
 export function buildUpiUri({ upiId, payeeName, amount, note }: UpiRequest): string {
-  const value = amount.toFixed(2);
   const parts = [
     `pa=${encodeURIComponent(upiId)}`,
     `pn=${encodeURIComponent(payeeName)}`,
-    `am=${value}`,
-    "cu=INR",
   ];
+
+  if (typeof amount === "number" && Number.isFinite(amount) && amount > 0) {
+    parts.push(`am=${amount.toFixed(2)}`);
+  }
+
+  parts.push("cu=INR");
 
   if (note) parts.push(`tn=${encodeURIComponent(note)}`);
 

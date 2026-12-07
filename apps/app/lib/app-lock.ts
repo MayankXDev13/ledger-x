@@ -15,6 +15,26 @@ const PIN_RECORD_KEY = "ledgerx_app_lock_pin";
 const ATTEMPTS_KEY = "ledgerx_app_lock_attempts";
 const ENABLED_KEY = "ledgerx_app_lock_enabled";
 
+type LockChangeListener = (enabled: boolean) => void;
+const lockChangeListeners = new Set<LockChangeListener>();
+
+export function subscribeLockChange(listener: LockChangeListener): () => void {
+  lockChangeListeners.add(listener);
+  return () => {
+    lockChangeListeners.delete(listener);
+  };
+}
+
+function notifyLockChange(enabled: boolean) {
+  for (const listener of lockChangeListeners) {
+    try {
+      listener(enabled);
+    } catch {
+      // ignore listener errors
+    }
+  }
+}
+
 async function sha256Hex(input: string): Promise<string> {
   return Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, input);
 }
@@ -34,11 +54,13 @@ export async function clearAppLock(): Promise<void> {
   await SecureStore.deleteItemAsync(PIN_RECORD_KEY);
   await SecureStore.deleteItemAsync(ENABLED_KEY);
   await SecureStore.deleteItemAsync(ATTEMPTS_KEY);
+  notifyLockChange(false);
 }
 
 export async function setLockEnabled(enabled: boolean): Promise<void> {
   if (enabled) {
     await SecureStore.setItemAsync(ENABLED_KEY, "true");
+    notifyLockChange(true);
   } else {
     await clearAppLock();
   }

@@ -60,7 +60,8 @@ describe("payment recording (API)", () => {
     });
 
     expect(response.status).toBe(201);
-    expect(db.insertCalls).toBe(1);
+    // 1 transaction insert + 1 audit log insert
+    expect(db.insertCalls).toBe(2);
   });
 
   it("rejects an unknown payment method with field details", async () => {

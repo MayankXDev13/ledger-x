@@ -60,6 +60,7 @@ export function CustomerDialog({ open, onClose, customer }: CustomerDialogProps)
   };
 
   useEffect(() => {
+    setSubmitError(null);
     if (customer) {
       form.reset({ name: customer.name, phone: customer.phone });
     } else {

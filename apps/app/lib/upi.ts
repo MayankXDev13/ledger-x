@@ -23,7 +23,7 @@ export function buildUpiUri({ upiId, payeeName, amount, note }: UpiRequest): str
     `pn=${encodeURIComponent(payeeName)}`,
   ];
 
-  if (amount !== undefined && Number.isFinite(amount)) {
+  if (amount !== undefined && Number.isFinite(amount) && amount > 0) {
     parts.push(`am=${amount.toFixed(2)}`);
   }
 

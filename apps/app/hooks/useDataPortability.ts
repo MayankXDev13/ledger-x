@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { accountApi, exportsApi, sampleDataApi } from "@/lib/api";
+import { clearQueue } from "@/lib/offline-queue";
 import {
   collectionKeys,
   customerKeys,
@@ -42,7 +43,8 @@ export function useDeleteAccount() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => accountApi.delete(),
-    onSuccess: () => {
+    onSuccess: async () => {
+      await clearQueue().catch(() => undefined);
       qc.clear();
     },
   });

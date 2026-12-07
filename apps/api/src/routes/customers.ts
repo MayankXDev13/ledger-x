@@ -6,6 +6,7 @@ import type { AppEnv } from "../types/hono";
 import { writeAudit } from "../lib/audit";
 import { ensureDefaultBook } from "../lib/books";
 import {
+  assertUuid,
   createCustomerSchema,
   parseBody,
   updateCustomerSchema,
@@ -50,8 +51,13 @@ customersApp.get("/balances", async (ctx) => {
         createdAt: transactions.createdAt,
       })
       .from(transactions)
+      .innerJoin(customers, eq(transactions.customerId, customers.id))
       .where(
-        and(eq(transactions.userId, user.id), isNull(transactions.deletedAt)),
+        and(
+          eq(transactions.userId, user.id),
+          isNull(transactions.deletedAt),
+          isNull(customers.deletedAt),
+        ),
       );
 
     return [customerRows, entryRows] as const;
@@ -72,7 +78,7 @@ customersApp.get("/balances", async (ctx) => {
 
 // GET /customers/:id - Get customer
 customersApp.get("/:id", async (ctx) => {
-  const { id } = ctx.req.param();
+  const id = assertUuid(ctx.req.param("id"));
   const user = ctx.get("user");
   const { withDb } = ctx.get("deps");
 
@@ -108,7 +114,7 @@ customersApp.post("/", async (ctx) => {
   const user = ctx.get("user");
   const { withDb } = ctx.get("deps");
 
-  const created = await withDb(ctx, async (db) => {
+  const { customer: created, isNew } = await withDb(ctx, async (db) => {
     // Client-supplied id: replaying an accepted offline write returns the
     // existing owned record rather than creating a duplicate.
     if (body.id) {
@@ -120,7 +126,7 @@ customersApp.post("/", async (ctx) => {
         )
         .limit(1);
 
-      if (existing) return existing;
+      if (existing) return { customer: existing, isNew: false };
     }
 
     const book = await ensureDefaultBook(db, user.id);
@@ -137,7 +143,7 @@ customersApp.post("/", async (ctx) => {
         })
         .returning();
 
-      return customer;
+      return { customer, isNew: true };
     } catch (error) {
       if (body.id && isUniqueViolation(error)) {
         const [owned] = await db
@@ -148,7 +154,7 @@ customersApp.post("/", async (ctx) => {
           )
           .limit(1);
 
-        if (owned) return owned;
+        if (owned) return { customer: owned, isNew: false };
         throw new ApiError(404, "Customer not found");
       }
 
@@ -156,19 +162,21 @@ customersApp.post("/", async (ctx) => {
     }
   });
 
-  await writeAudit(ctx, {
-    actorUserId: user.id,
-    action: "customer.create",
-    entityType: "customer",
-    entityId: created.id,
-  });
+  if (isNew) {
+    await writeAudit(ctx, {
+      actorUserId: user.id,
+      action: "customer.create",
+      entityType: "customer",
+      entityId: created.id,
+    });
+  }
 
   return ctx.json(created, 201);
 });
 
 // PUT /customers/:id - Update customer
 customersApp.put("/:id", async (ctx) => {
-  const { id } = ctx.req.param();
+  const id = assertUuid(ctx.req.param("id"));
   const { data: body, error } = await parseBody(
     ctx.req.raw,
     updateCustomerSchema,
@@ -212,32 +220,60 @@ customersApp.put("/:id", async (ctx) => {
   return ctx.json(updated);
 });
 
-// DELETE /customers/:id - Soft delete
+// DELETE /customers/:id - Soft delete customer and cascade soft-delete to their transactions
 customersApp.delete("/:id", async (ctx) => {
-  const { id } = ctx.req.param();
+  const id = assertUuid(ctx.req.param("id"));
   const user = ctx.get("user");
   const { withDb } = ctx.get("deps");
 
   const deleted = await withDb(ctx, (db) =>
-    db
-      .update(customers)
-      .set({
-        deletedAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(customers.id, id),
-          eq(customers.userId, user.id),
-          isNull(customers.deletedAt),
-        ),
-      )
-      .returning({ id: customers.id }),
+    db.transaction(async (tx) => {
+      const now = new Date();
+      const rows = await tx
+        .update(customers)
+        .set({
+          deletedAt: now,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(customers.id, id),
+            eq(customers.userId, user.id),
+            isNull(customers.deletedAt),
+          ),
+        )
+        .returning({ id: customers.id });
+
+      if (rows.length === 0) return rows;
+
+      await tx
+        .update(transactions)
+        .set({
+          deletedAt: now,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(transactions.customerId, id),
+            eq(transactions.userId, user.id),
+            isNull(transactions.deletedAt),
+          ),
+        );
+
+      return rows;
+    }),
   );
 
   if (deleted.length === 0) {
     throw new ApiError(404, "Customer not found");
   }
+
+  await writeAudit(ctx, {
+    actorUserId: user.id,
+    action: "customer.delete",
+    entityType: "customer",
+    entityId: id,
+  });
 
   return ctx.json({ success: true });
 });

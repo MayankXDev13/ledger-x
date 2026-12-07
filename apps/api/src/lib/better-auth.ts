@@ -7,7 +7,7 @@ import { Client as PgClient } from "pg";
 import * as schema from "../db/schema";
 import { auditLogs } from "../db/schema";
 import type { Bindings } from "../types/hono";
-import { browserLoginURL } from "./auth-redirects";
+import { browserLoginURL, trustedOrigins } from "./auth-redirects";
 
 /**
  * Per-request Better Auth factory. The instance cannot live at module scope:
@@ -119,10 +119,7 @@ export function getAuth(env: Bindings) {
         },
       },
     },
-    trustedOrigins:
-      env.TRUSTED_ORIGINS?.split(",")
-        .map((origin) => origin.trim())
-        .filter(Boolean) ?? [],
+    trustedOrigins: trustedOrigins(env),
   });
 
   return {

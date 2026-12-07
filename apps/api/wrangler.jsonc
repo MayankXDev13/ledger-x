@@ -21,7 +21,7 @@
     }
   ],
   "vars": {
-    "TRUSTED_ORIGINS": "http://localhost:3000,https://ledgerx-613.pages.dev,ledgerx://,exp://",
+    "TRUSTED_ORIGINS": "https://ledgerx-613.pages.dev,ledgerx://",
     // Browser origin used as the default target for failed OAuth callbacks.
     // Keep this origin in TRUSTED_ORIGINS so Better Auth accepts the redirect.
     "WEB_APP_URL": "https://ledgerx-613.pages.dev",

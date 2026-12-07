@@ -6,7 +6,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import type { Customer } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { avatarGradient } from "@/lib/avatar";
-import { formatCurrency } from "@/lib/format";
+import { formatBalance, formatCurrency } from "@/lib/format";
 import { oldestUnpaidLabel } from "@/lib/labels";
 import { balanceTone } from "@/lib/money";
 
@@ -24,7 +24,9 @@ export default function CustomerCard({
   onDelete,
 }: CustomerCardProps) {
   const gradient = avatarGradient(customer.name);
-  const hasBalance = !!balance && balance.outstanding > 0;
+  const outstanding = balance?.outstanding ?? 0;
+  const isReceivable = outstanding > 0;
+  const isPayable = outstanding < 0;
 
   return (
     <div className="relative flex items-center justify-between gap-3 p-4 rounded-xl border border-border bg-card hover:border-primary/40 transition-colors duration-150">
@@ -51,8 +53,8 @@ export default function CustomerCard({
             </h3>
           </div>
 
-          {/* Second line — amount and full aging phrase, phone intentionally omitted */}
-          {hasBalance ? (
+          {/* Second line — amount and directional/aging phrase, phone intentionally omitted */}
+          {isReceivable && balance ? (
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <span className="text-sm font-bold text-foreground tabular-nums">
                 {formatCurrency(balance.outstanding)}
@@ -68,6 +70,15 @@ export default function CustomerCard({
                 {balance.ageDays === null
                   ? "Unpaid"
                   : oldestUnpaidLabel(balance.ageDays)}
+              </span>
+            </div>
+          ) : isPayable && balance ? (
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="text-sm font-bold text-positive tabular-nums">
+                {formatBalance(balance.outstanding)}
+              </span>
+              <span className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">
+                Advance · Payable
               </span>
             </div>
           ) : (

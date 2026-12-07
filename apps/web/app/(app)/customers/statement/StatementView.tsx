@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/BrandLogo";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,8 +26,9 @@ import {
 } from "@/components/ui/popover";
 
 import { useStatement } from "@/hooks/useStatement";
+import { QueryErrorState } from "@/components/QueryErrorState";
 import { paymentMethodLabel } from "@/lib/payments";
-import { formatCurrency } from "@/lib/format";
+import { formatBalance, formatCurrency } from "@/lib/format";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -37,15 +39,46 @@ import {
 } from "@/components/ui/breadcrumb";
 
 
+function parseCalendarDate(value: string): Date | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (dateOnly) {
+    const year = Number(dateOnly[1]);
+    const month = Number(dateOnly[2]);
+    const day = Number(dateOnly[3]);
+    const local = new Date(year, month - 1, day);
+    if (
+      local.getFullYear() === year &&
+      local.getMonth() === month - 1 &&
+      local.getDate() === day
+    ) {
+      return local;
+    }
+    return null;
+  }
+  const parsed = new Date(trimmed);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function sanitizeQueryDate(value: string | null): string {
+  if (!value) return "";
+  const parsed = parseCalendarDate(value);
+  return parsed ? format(parsed, "yyyy-MM-dd") : "";
+}
+
 export function StatementView() {
   const searchParams = useSearchParams();
   const customerId = searchParams.get("id") ?? "";
 
-  const [start, setStart] = useState(searchParams.get("start") ?? "");
-  const [end, setEnd] = useState(searchParams.get("end") ?? "");
+  const initialStart = sanitizeQueryDate(searchParams.get("start"));
+  const initialEnd = sanitizeQueryDate(searchParams.get("end"));
+
+  const [start, setStart] = useState(initialStart);
+  const [end, setEnd] = useState(initialEnd);
   const [applied, setApplied] = useState({
-    start: searchParams.get("start") ?? "",
-    end: searchParams.get("end") ?? "",
+    start: initialStart,
+    end: initialEnd,
   });
   const [periodError, setPeriodError] = useState<string | null>(null);
 
@@ -59,25 +92,35 @@ export function StatementView() {
     setApplied({ start, end });
   };
 
-  const { data: statement, isLoading } = useStatement(customerId, {
+  const {
+    data: statement,
+    isLoading,
+    isError,
+    refetch,
+  } = useStatement(customerId, {
     start: applied.start || undefined,
     end: applied.end || undefined,
   });
 
   const hasEntries = (statement?.entries.length ?? 0) > 0;
 
+  const startDate = useMemo(() => parseCalendarDate(start), [start]);
+  const endDate = useMemo(() => parseCalendarDate(end), [end]);
+
   const periodLabel = useMemo(() => {
-    if (applied.start && applied.end) {
-      return `${format(new Date(applied.start), "dd MMM yyyy")} – ${format(
-        new Date(applied.end),
+    const appliedStartDate = parseCalendarDate(applied.start);
+    const appliedEndDate = parseCalendarDate(applied.end);
+    if (appliedStartDate && appliedEndDate) {
+      return `${format(appliedStartDate, "dd MMM yyyy")} – ${format(
+        appliedEndDate,
         "dd MMM yyyy",
       )}`;
     }
-    if (applied.start) {
-      return `From ${format(new Date(applied.start), "dd MMM yyyy")}`;
+    if (appliedStartDate) {
+      return `From ${format(appliedStartDate, "dd MMM yyyy")}`;
     }
-    if (applied.end) {
-      return `Until ${format(new Date(applied.end), "dd MMM yyyy")}`;
+    if (appliedEndDate) {
+      return `Until ${format(appliedEndDate, "dd MMM yyyy")}`;
     }
     return "All transactions";
   }, [applied]);
@@ -140,8 +183,8 @@ export function StatementView() {
                   className="w-48 justify-start text-left font-normal h-9 bg-muted/20 border-border/50 data-[empty=true]:text-muted-foreground text-xs"
                 >
                   <CalendarIcon className="mr-2 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  {start ? (
-                    format(new Date(start + "T00:00:00"), "PPP")
+                  {startDate ? (
+                    format(startDate, "PPP")
                   ) : (
                     <span>Pick a date</span>
                   )}
@@ -150,7 +193,7 @@ export function StatementView() {
               <PopoverContent className="w-auto p-0" align="start">
                 <Calendar
                   mode="single"
-                  selected={start ? new Date(start + "T00:00:00") : undefined}
+                  selected={startDate ?? undefined}
                   onSelect={(date) => {
                     setStart(date ? format(date, "yyyy-MM-dd") : "");
                   }}
@@ -172,8 +215,8 @@ export function StatementView() {
                   className="w-48 justify-start text-left font-normal h-9 bg-muted/20 border-border/50 data-[empty=true]:text-muted-foreground text-xs"
                 >
                   <CalendarIcon className="mr-2 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  {end ? (
-                    format(new Date(end + "T00:00:00"), "PPP")
+                  {endDate ? (
+                    format(endDate, "PPP")
                   ) : (
                     <span>Pick a date</span>
                   )}
@@ -182,7 +225,7 @@ export function StatementView() {
               <PopoverContent className="w-auto p-0" align="start">
                 <Calendar
                   mode="single"
-                  selected={end ? new Date(end + "T00:00:00") : undefined}
+                  selected={endDate ?? undefined}
                   onSelect={(date) => {
                     setEnd(date ? format(date, "yyyy-MM-dd") : "");
                   }}
@@ -229,13 +272,16 @@ export function StatementView() {
       {/* Printable document */}
       <div className="statement-document rounded-xl border border-border bg-card p-6 sm:p-8 print:border-0 print:p-0">
         <div className="flex flex-wrap items-start justify-between gap-6 pb-5 border-b border-border">
-          <div>
-            <p className="text-lg font-bold text-foreground tracking-tight">
-              Ledger<span className="text-primary">-X</span>
-            </p>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Customer account statement
-            </p>
+          <div className="flex items-center gap-3">
+            <BrandLogo size={34} className="shrink-0" />
+            <div>
+              <p className="text-lg font-bold text-foreground tracking-tight leading-tight">
+                Ledger<span className="text-brand-text">-X</span>
+              </p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Customer account statement
+              </p>
+            </div>
           </div>
           <div className="w-full min-w-0 text-right sm:w-auto">
             <p className="text-xs text-muted-foreground">Statement period</p>
@@ -253,6 +299,14 @@ export function StatementView() {
             <Skeleton className="h-6 w-40" />
             <Skeleton className="h-4 w-28" />
             <Skeleton className="h-32 w-full" />
+          </div>
+        ) : isError ? (
+          <div className="py-8">
+            <QueryErrorState
+              title="Could not load statement"
+              message="The statement did not load. Please try again."
+              onRetry={() => refetch()}
+            />
           </div>
         ) : !statement ? (
           <div className="py-14 text-center">
@@ -281,7 +335,8 @@ export function StatementView() {
                   Opening balance
                 </span>
                 <span className="text-xs font-semibold text-foreground tabular-nums">
-                  {formatCurrency(statement.openingBalance)}
+                  {formatBalance(statement.openingBalance)}
+                  {statement.openingBalance < 0 ? " (Advance)" : ""}
                 </span>
                 <span className="text-xs text-muted-foreground">
                   Total credit
@@ -299,7 +354,12 @@ export function StatementView() {
                   Closing balance
                 </span>
                 <span className="text-sm font-bold text-foreground tabular-nums">
-                  {formatCurrency(statement.closingBalance)}
+                  {formatBalance(statement.closingBalance)}
+                  {statement.closingBalance > 0
+                    ? " (Receivable)"
+                    : statement.closingBalance < 0
+                      ? " (Advance)"
+                      : " (Settled)"}
                 </span>
               </div>
             </div>
@@ -356,7 +416,7 @@ export function StatementView() {
                               : "—"}
                           </td>
                           <td className="px-3 py-2.5 text-right tabular-nums font-semibold text-foreground">
-                            {formatCurrency(entry.runningBalance)}
+                            {formatBalance(entry.runningBalance)}
                           </td>
                         </tr>
                       );

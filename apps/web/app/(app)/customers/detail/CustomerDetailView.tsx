@@ -50,6 +50,7 @@ import { DeleteCustomerDialog } from "@/components/customers/DeleteCustomerDialo
 import { TransactionDialog } from "@/components/transactions/TransactionDialog";
 import { TransactionList } from "@/components/transactions/TransactionList";
 import { DeleteTransactionDialog } from "@/components/transactions/DeleteTransactionDialog";
+import { QueryErrorState } from "@/components/QueryErrorState";
 
 import {
   useCustomer,
@@ -64,7 +65,7 @@ import { useExportTransactions } from "@/hooks/useDataPortability";
 
 import type { Customer, Transaction } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { formatCurrency } from "@/lib/format";
+import { formatBalance, formatCurrency } from "@/lib/format";
 import { avatarGradient } from "@/lib/avatar";
 import { balanceTone } from "@/lib/money";
 import { oldestUnpaidLabel } from "@/lib/labels";
@@ -85,8 +86,12 @@ export function CustomerDetailView() {
     "all",
   );
 
-  const { data: customer, isLoading: customerLoading } =
-    useCustomer(customerId);
+  const {
+    data: customer,
+    isLoading: customerLoading,
+    isError: customerError,
+    refetch: refetchCustomer,
+  } = useCustomer(customerId);
 
   // Age of this customer's oldest unpaid credit, used for balance tone + label.
   const { data: balanceMap } = useCustomerBalances();
@@ -95,6 +100,8 @@ export function CustomerDetailView() {
   const {
     data: txnsData,
     isLoading: txnsLoading,
+    isError: txnsError,
+    refetch: refetchTxns,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
@@ -150,7 +157,7 @@ export function CustomerDetailView() {
   return (
     <div className="flex flex-col min-h-screen">
       {/* Page content */}
-      <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto w-full space-y-6 pb-24 lg:pb-8">
+      <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto w-full space-y-6 pb-40 lg:pb-8">
         {/* Breadcrumb */}
         <Breadcrumb>
           <BreadcrumbList>
@@ -177,10 +184,17 @@ export function CustomerDetailView() {
         {/* Customer Profile Header */}
         {customerLoading ? (
           <CustomerProfileHeaderSkeleton />
+        ) : customerError ? (
+          <QueryErrorState
+            title="Could not load customer"
+            message="The customer profile did not load. Nothing has been changed."
+            onRetry={() => refetchCustomer()}
+          />
         ) : customer ? (
           <InlineProfileHeader
             customer={customer}
             balance={balance}
+            balanceUnavailable={txnsError}
             ageDays={ageDays}
             onAddTransaction={openAddTransaction}
             onDelete={() => setDeletingCustomer(true)}
@@ -205,9 +219,9 @@ export function CustomerDetailView() {
               valueClass: "text-positive",
             },
             {
-              label: "Net Balance",
-              value: formatCurrency(balance),
-              valueClass: "text-foreground",
+              label: balance < 0 ? "Net Balance (Payable)" : "Net Balance",
+              value: formatBalance(balance),
+              valueClass: balance < 0 ? "text-positive" : "text-foreground",
             },
             {
               label: "Transactions",
@@ -315,16 +329,31 @@ export function CustomerDetailView() {
           </div>
 
           {/* Transaction list */}
-          <TransactionList
-            loading={txnsLoading}
-            transactions={filtered}
-            onAdd={openAddTransaction}
-            onEdit={(tx) => {
-              setEditingTx(tx);
-              setTxDialogOpen(true);
-            }}
-            onDelete={setDeletingTxId}
-          />
+          {txnsError ? (
+            <div className="p-5">
+              <QueryErrorState
+                title="Could not load transactions"
+                message="Transactions could not be loaded right now. Balances shown may be incomplete."
+                onRetry={() => refetchTxns()}
+              />
+            </div>
+          ) : (
+            <TransactionList
+              loading={txnsLoading}
+              transactions={filtered}
+              hasActiveFilter={Boolean(search.trim()) || typeFilter !== "all"}
+              onClearFilters={() => {
+                setSearch("");
+                setTypeFilter("all");
+              }}
+              onAdd={openAddTransaction}
+              onEdit={(tx) => {
+                setEditingTx(tx);
+                setTxDialogOpen(true);
+              }}
+              onDelete={setDeletingTxId}
+            />
+          )}
 
           {/* Infinite scroll sentinel & status */}
           {hasNextPage && (
@@ -354,8 +383,8 @@ export function CustomerDetailView() {
         </div>
       </div>
 
-      {/* Mobile sticky Add Transaction — the single primary below lg */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 p-4 bg-background/80 backdrop-blur-xl border-t border-border z-40 safe-area-bottom">
+      {/* Mobile sticky Add Transaction — positioned above MobileBottomNav so nav stays reachable */}
+      <div className="lg:hidden fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] left-0 right-0 px-4 py-3 bg-background/90 backdrop-blur-xl border-t border-border z-30">
         <Button
           className="w-full h-12 gap-2 bg-gradient-brand text-primary-foreground font-bold text-sm shadow-lg shadow-primary/20"
           onClick={openAddTransaction}
@@ -412,12 +441,14 @@ export function CustomerDetailView() {
 function InlineProfileHeader({
   customer,
   balance,
+  balanceUnavailable = false,
   ageDays,
   onAddTransaction,
   onDelete,
 }: {
   customer: Customer;
   balance: number;
+  balanceUnavailable?: boolean;
   ageDays: number | null;
   onAddTransaction: () => void;
   onDelete: () => void;
@@ -531,17 +562,19 @@ function InlineProfileHeader({
                     heroToneClass
                   )}
                 >
-                  {formatCurrency(balance)}
+                  {balanceUnavailable ? "—" : formatBalance(balance)}
                 </div>
                 {/* Direction is always stated in text, never by colour alone. */}
                 <span
                   className={cn("text-xs font-medium", heroToneClass)}
                 >
-                  {isReceivable
-                    ? "▲ Receivable from customer"
-                    : isPayable
-                      ? "▼ Payable to customer"
-                      : "✓ All settled"}
+                  {balanceUnavailable
+                    ? "Balance unavailable"
+                    : isReceivable
+                      ? "▲ Receivable from customer"
+                      : isPayable
+                        ? "▼ Payable to customer"
+                        : "✓ All settled"}
                 </span>
                 {isReceivable && ageDays !== null && (
                   <span

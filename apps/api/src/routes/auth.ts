@@ -26,17 +26,28 @@ authApp.get("/me", async (c) => {
 
 authApp.post("/logout", async (c) => {
   const u = c.get("user");
-  try {
+  const authConfigured = Boolean(
+    c.env.GOOGLE_CLIENT_ID &&
+      c.env.GOOGLE_CLIENT_SECRET &&
+      c.env.BETTER_AUTH_SECRET,
+  );
+
+  if (authConfigured) {
     const { auth, connect, release } = getAuth(c.env);
     try {
       await connect();
+      // Better Auth's session.delete.after hook writes the `auth.logout` audit
+      // entry once the session is revoked — do not duplicate it here.
       await auth.api.signOut({ headers: c.req.raw.headers });
+    } catch (err) {
+      console.error("[auth] logout revocation failed", err);
+      throw new ApiError(500, "Failed to revoke session");
     } finally {
       await release();
     }
-  } catch {
-    // Session revocation failure must not block logout bookkeeping.
+    return c.json({ success: true });
   }
+
   await writeAudit(c, {
     actorUserId: u?.id ?? null,
     action: "auth.logout",

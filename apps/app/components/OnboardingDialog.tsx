@@ -9,7 +9,8 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { needsOnboarding, useSettings } from "@/hooks/useSettings";
 import { useSeedSampleData } from "@/hooks/useDataPortability";
-import { colors } from "@/lib/theme";
+import { useFeatureFlags } from "@/lib/feature-flags-provider";
+import { useAppearance } from "@/lib/appearance-provider";
 
 const STEPS = [
   {
@@ -35,6 +36,9 @@ const STEPS = [
  */
 export function OnboardingDialog() {
   const { settings, loading, update } = useSettings();
+  const { isEnabled } = useFeatureFlags();
+  const { colors, themeVars } = useAppearance();
+  const sampleDataEnabled = isEnabled("sample_data");
   const seedSampleMutation = useSeedSampleData();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
@@ -51,9 +55,11 @@ export function OnboardingDialog() {
     setSaving(true);
     try {
       await update({ onboardingCompleted: true });
-      setOpen(false);
+    } catch {
+      // Allow the user to proceed even if persisting the flag fails transiently.
     } finally {
       setSaving(false);
+      setOpen(false);
     }
   };
 
@@ -61,9 +67,11 @@ export function OnboardingDialog() {
     setSaving(true);
     try {
       await update({ onboardingDismissed: true });
-      setOpen(false);
+    } catch {
+      // Allow dismissal even if the network request fails.
     } finally {
       setSaving(false);
+      setOpen(false);
     }
   };
 
@@ -83,7 +91,7 @@ export function OnboardingDialog() {
 
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={skip}>
-      <View className="flex-1 bg-black/70 items-center justify-center px-6">
+      <View style={themeVars} className="flex-1 bg-black/70 items-center justify-center px-6">
         <View className="w-full rounded-2xl bg-surface border border-line p-6">
           <View className="flex-row items-center justify-between mb-4">
             <View className="flex-row gap-1.5">
@@ -115,7 +123,7 @@ export function OnboardingDialog() {
             </Text>
           </View>
 
-          {step === 0 && (
+          {step === 0 && sampleDataEnabled && (
             <Pressable
             accessibilityRole="button"
               accessibilityLabel="Load sample data"
@@ -166,7 +174,7 @@ export function OnboardingDialog() {
                 disabled={saving}
                 className="px-4 py-2.5 rounded-lg bg-brand-primary-fill"
               >
-                <Text className="text-xs font-bold text-black">
+                <Text className="text-xs font-bold text-white">
                   {isLast ? "Finish setup" : "Next"}
                 </Text>
               </Pressable>

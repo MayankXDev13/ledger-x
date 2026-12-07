@@ -84,20 +84,19 @@ describe("createReplayGuard", () => {
 });
 
 describe("queuedEntriesFrom", () => {
-  it("returns the entries the server has not accepted yet", () => {
+  it("returns only pending entries the server has not accepted yet", () => {
     const entries = queuedEntriesFrom([
       item({ id: "pending" }),
       item({ id: "failed", status: "failed" }),
     ]);
 
-    expect(entries.map((entry) => entry.id)).toEqual(["pending", "failed"]);
+    expect(entries.map((entry) => entry.id)).toEqual(["pending"]);
     expect(entries[0].amount).toBe(500);
     expect(entries[0].type).toBe("credit");
     expect(entries[0].pending).toBe(true);
-    expect(entries[1].pending).toBe(true);
   });
 
-  it("keeps a synced entry until the server list holds it", () => {
+  it("excludes synced entries so older or deleted server rows are never resurrected", () => {
     const entries = queuedEntriesFrom([
       item({
         id: "synced",
@@ -110,15 +109,6 @@ describe("queuedEntriesFrom", () => {
           type: "credit",
         },
       }),
-    ]);
-
-    expect(entries.map((entry) => entry.id)).toEqual(["synced"]);
-    expect(entries[0].pending).toBe(false);
-  });
-
-  it("leaves out an entry the server published under another id", () => {
-    const entries = queuedEntriesFrom([
-      item({ id: "legacy", status: "synced", syncedAt: "x" }),
     ]);
 
     expect(entries).toHaveLength(0);

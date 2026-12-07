@@ -82,7 +82,8 @@ describe("classifyFailure", () => {
     expect(classifyFailure(503)).toBe("transient");
   });
 
-  it("treats timeouts and rate limits as transient", () => {
+  it("treats auth expiry, timeouts and rate limits as transient", () => {
+    expect(classifyFailure(401)).toBe("transient");
     expect(classifyFailure(408)).toBe("transient");
     expect(classifyFailure(429)).toBe("transient");
   });
@@ -183,6 +184,7 @@ describe("queuePayload", () => {
 describe("entriesNotIn", () => {
   const queued = queuedEntriesFrom([
     item({ id: "pending", kind: "transaction.create" }),
+    item({ id: "pending-2", kind: "transaction.create" }),
     item({
       id: "synced",
       kind: "transaction.create",
@@ -196,12 +198,12 @@ describe("entriesNotIn", () => {
       },
     }),
     item({
-      id: "published",
+      id: "failed",
       kind: "transaction.create",
-      status: "synced",
-      syncedAt: "x",
+      status: "failed",
+      lastError: "Rejected",
       payload: {
-        id: "published",
+        id: "failed",
         customerId: "customer-1",
         amount: 500,
         type: "credit",
@@ -209,18 +211,17 @@ describe("entriesNotIn", () => {
     }),
   ]);
 
-  it("keeps a write the server has not accepted", () => {
+  it("keeps pending writes the server does not hold yet", () => {
     const missing = entriesNotIn(queued, []);
-    expect(missing.map((entry) => entry.id)).toContain("pending");
+    expect(missing.map((entry) => entry.id)).toEqual(["pending", "pending-2"]);
   });
 
-  it("keeps a synced write the server list does not hold yet", () => {
-    const missing = entriesNotIn(queued, ["published"]);
-    expect(missing.map((entry) => entry.id)).toEqual(["pending", "synced"]);
+  it("excludes synced and failed writes so they never double-count or resurrect", () => {
+    expect(queued.map((entry) => entry.id)).toEqual(["pending", "pending-2"]);
   });
 
-  it("drops a write the server list already holds", () => {
-    const missing = entriesNotIn(queued, ["published", "synced"]);
+  it("drops a pending write once the server list already holds its id", () => {
+    const missing = entriesNotIn(queued, ["pending-2"]);
     expect(missing.map((entry) => entry.id)).toEqual(["pending"]);
   });
 });

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Ledger-X Logo V2 — Tally Cross">
+  <defs>
+    <linearGradient id="lx-v2-bg" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1C1917"/>
+      <stop offset="100%" stop-color="#0C0A09"/>
+    </linearGradient>
+    <linearGradient id="lx-v2-accent" x1="28" y1="16" x2="50" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FB923C"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
+  </defs>
+  <!-- Dark OLED squircle with hairline -->
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#lx-v2-bg)" stroke="#292524" stroke-width="1.5"/>
+  <!-- Precision L ledger column (credit/structure) -->
+  <path d="M16 16H23V41H44V48H16V16Z" fill="#FAFAFA"/>
+  <!-- Interlocking X crossbars (debit/settlement) -->
+  <path d="M30 16L49 38L43.5 42.5L24.5 20.5L30 16Z" fill="url(#lx-v2-accent)"/>
+  <path d="M49 20.5L32.5 39.5L27 35L43.5 16L49 20.5Z" fill="#34D399"/>
+</svg>

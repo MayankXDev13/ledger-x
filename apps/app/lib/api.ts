@@ -132,6 +132,8 @@ export interface DashboardMetrics {
 export interface UserSettings {
   upiId: string | null;
   payeeName: string | null;
+  themePalette: string | null;
+  logoVariant: string | null;
   onboardingCompletedAt: string | null;
   onboardingDismissedAt: string | null;
 }
@@ -283,6 +285,8 @@ export const settingsApi = {
   update: (data: {
     upiId?: string | null;
     payeeName?: string | null;
+    themePalette?: string | null;
+    logoVariant?: string | null;
     onboardingCompleted?: boolean;
     onboardingDismissed?: boolean;
   }) => request<UserSettings>("/settings", { method: "PUT", body: data }),

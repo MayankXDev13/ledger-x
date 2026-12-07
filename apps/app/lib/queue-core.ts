@@ -39,13 +39,13 @@ export function isDuplicate(items: QueueItem[], id: string): boolean {
 export type FailureKind = "permanent" | "transient";
 
 /**
- * Classify a failure. 4xx (except 408/429) means the server rejected the
+ * Classify a failure. 4xx (except 401/408/429) means the server rejected the
  * payload — retrying unchanged will never succeed, so the item becomes a
- * visible failed entry. Network errors and 5xx stay pending for replay.
+ * visible failed entry. Auth expiry (401), network errors and 5xx stay pending.
  */
 export function classifyFailure(status: number | null): FailureKind {
   if (status === null) return "transient";
-  if (status === 408 || status === 429) return "transient";
+  if (status === 401 || status === 408 || status === 429) return "transient";
   if (status >= 500) return "transient";
   if (status >= 400) return "permanent";
   return "transient";
@@ -118,16 +118,22 @@ export function createReplayGuard() {
   }[] = [];
 
   async function flushQueued() {
-    while (queuedWaiters.length > 0) {
-      const batch = queuedWaiters;
-      queuedWaiters = [];
-      const nextTask = batch[batch.length - 1].task;
-      try {
-        const result = await nextTask();
-        for (const waiter of batch) waiter.resolve(result);
-      } catch (err) {
-        for (const waiter of batch) waiter.reject(err);
+    try {
+      while (queuedWaiters.length > 0) {
+        const batch = queuedWaiters;
+        queuedWaiters = [];
+        const nextTask = batch[batch.length - 1].task;
+        try {
+          const result = await nextTask();
+          for (const waiter of batch) waiter.resolve(result);
+        } catch (err) {
+          for (const waiter of batch) waiter.reject(err);
+        }
       }
+    } finally {
+      // Cleared synchronously right after the loop sees queuedWaiters empty,
+      // eliminating the microtask gap where a late waiter could hang forever.
+      running = false;
     }
   }
 
@@ -149,9 +155,7 @@ export function createReplayGuard() {
         return await task();
       } finally {
         if (queuedWaiters.length > 0) {
-          void flushQueued().finally(() => {
-            running = false;
-          });
+          void flushQueued();
         } else {
           running = false;
         }
@@ -174,19 +178,16 @@ export interface QueuedEntry {
 }
 
 /**
- * Every transaction the queue knows about.
+ * Pending transactions that have not been accepted by the server yet.
  *
- * A write the server has not accepted is marked pending. A write the server
- * did accept stays in the list until the server list holds it under the same
- * id, so it does not blink out of a list before that list is refetched.
- * Entries queued before the device id travelled with the payload are left
- * out: the server published those under another id, so showing them again
- * would duplicate a row.
+ * Synced rows are excluded so older synced entries that scroll past page 1
+ * (or get deleted on the server) are never double-counted or resurrected.
+ * Permanently failed rows are also excluded from ledger projections; they
+ * remain visible in the offline-queue review bar for retry or discard.
  */
 export function queuedEntriesFrom(items: QueueItem[]): QueuedEntry[] {
   return items
-    .filter((item) => item.kind === "transaction.create")
-    .filter((item) => item.status !== "synced" || item.payload.id === item.id)
+    .filter((item) => item.kind === "transaction.create" && item.status === "pending")
     .map((item) => ({
       id: item.id,
       customerId: String(item.payload.customerId ?? ""),
@@ -195,7 +196,7 @@ export function queuedEntriesFrom(items: QueueItem[]): QueuedEntry[] {
       paymentMethod: (item.payload.paymentMethod as string | null) ?? null,
       note: (item.payload.note as string | null) ?? null,
       createdAt: item.createdAt,
-      pending: item.status !== "synced",
+      pending: true,
     }));
 }
 
