@@ -373,42 +373,44 @@ export default function CollectionPage() {
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="gap-1.5 h-8 text-xs border-border/60"
-                        disabled={!upiId}
-                        onClick={() => copyLink(row)}
-                        title={
-                          upiId
-                            ? "Copy a UPI intent link for this balance"
-                            : "Configure your UPI ID first"
-                        }
-                      >
-                        {copiedId === row.customerId ? (
-                          <Check className="w-3.5 h-3.5 text-brand-text" />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5" />
-                        )}
-                        Copy link
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="gap-1.5 h-8 text-xs border-border/60"
-                        disabled={!upiId}
-                        onClick={() => setQrRow(row)}
-                        title={
-                          upiId
-                            ? "Show a QR code for this balance"
-                            : "Configure your UPI ID first"
-                        }
-                      >
-                        <QrCode className="w-3.5 h-3.5" />
-                        QR
-                      </Button>
-                    </div>
+                    {upiEnabled && (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="gap-1.5 h-8 text-xs border-border/60"
+                          disabled={!upiId}
+                          onClick={() => copyLink(row)}
+                          title={
+                            upiId
+                              ? "Copy a UPI intent link for this balance"
+                              : "Configure your UPI ID first"
+                          }
+                        >
+                          {copiedId === row.customerId ? (
+                            <Check className="w-3.5 h-3.5 text-brand-text" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                          Copy link
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="gap-1.5 h-8 text-xs border-border/60"
+                          disabled={!upiId}
+                          onClick={() => setQrRow(row)}
+                          title={
+                            upiId
+                              ? "Show a QR code for this balance"
+                              : "Configure your UPI ID first"
+                          }
+                        >
+                          <QrCode className="w-3.5 h-3.5" />
+                          QR
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
@@ -417,7 +419,7 @@ export default function CollectionPage() {
         </CardContent>
       </Card>
 
-      {!upiId && !isLoading && rows.length > 0 && (
+      {upiEnabled && !upiId && !isLoading && rows.length > 0 && (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Info className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           UPI actions are disabled until you add a UPI ID in{" "}

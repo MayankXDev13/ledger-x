@@ -9,7 +9,8 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { needsOnboarding, useSettings } from "@/hooks/useSettings";
 import { useSeedSampleData } from "@/hooks/useDataPortability";
-import { colors } from "@/lib/theme";
+import { useFeatureFlags } from "@/lib/feature-flags-provider";
+import { useAppearance } from "@/lib/appearance-provider";
 
 const STEPS = [
   {
@@ -35,6 +36,9 @@ const STEPS = [
  */
 export function OnboardingDialog() {
   const { settings, loading, update } = useSettings();
+  const { isEnabled } = useFeatureFlags();
+  const { colors } = useAppearance();
+  const sampleDataEnabled = isEnabled("sample_data");
   const seedSampleMutation = useSeedSampleData();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
@@ -119,7 +123,7 @@ export function OnboardingDialog() {
             </Text>
           </View>
 
-          {step === 0 && (
+          {step === 0 && sampleDataEnabled && (
             <Pressable
             accessibilityRole="button"
               accessibilityLabel="Load sample data"

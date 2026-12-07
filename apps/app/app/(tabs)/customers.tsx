@@ -87,18 +87,20 @@ export default function CustomersScreen() {
    * list here instead of waiting for the server. Once they sync, the server
    * list contains them and the queue drops them, so nothing appears twice.
    */
-  const visibleCustomers = useMemo<Customer[]>(
-    () => [
-      ...pendingCustomers.map((customer) => ({
-        id: customer.id,
-        userId: "",
-        name: customer.name,
-        phone: customer.phone,
-      })),
+  const visibleCustomers = useMemo<Customer[]>(() => {
+    const serverIds = new Set(customers.map((c) => c.id));
+    return [
+      ...pendingCustomers
+        .filter((customer) => !serverIds.has(customer.id))
+        .map((customer) => ({
+          id: customer.id,
+          userId: "",
+          name: customer.name,
+          phone: customer.phone,
+        })),
       ...customers,
-    ],
-    [customers, pendingCustomers],
-  );
+    ];
+  }, [customers, pendingCustomers]);
 
   const q = searchQuery.trim().toLowerCase();
   const filteredCustomers = visibleCustomers.filter(

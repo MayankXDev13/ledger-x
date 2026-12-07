@@ -6,6 +6,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { cssInterop } from "nativewind";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -21,8 +22,9 @@ import Animated, {
  */
 export const PRESS_DURATION_MS = 120;
 
-/** Reanimated-backed Pressable so animated press styles actually animate. */
+/** Reanimated-backed Pressable registered with NativeWind so `className` applies. */
 export const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+cssInterop(AnimatedPressable, { className: "style" });
 
 /**
  * Per-item press feedback style callback for plain `<Pressable>` rows inside

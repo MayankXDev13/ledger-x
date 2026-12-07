@@ -29,6 +29,8 @@ interface AppearanceContextValue {
 const AppearanceContext = createContext<AppearanceContextValue | null>(null);
 
 const listeners = new Set<() => void>();
+let memoryPalette: ThemePaletteId = DEFAULT_THEME_PALETTE;
+let memoryLogo: LogoVariantId = DEFAULT_LOGO_VARIANT;
 
 function notifyListeners() {
   for (const listener of listeners) listener();
@@ -54,21 +56,25 @@ function subscribe(callback: () => void) {
 
 function readPaletteSnapshot(): ThemePaletteId {
   try {
-    return parseThemePalette(
-      window.localStorage.getItem(THEME_PALETTE_STORAGE_KEY),
-    );
+    const raw = window.localStorage.getItem(THEME_PALETTE_STORAGE_KEY);
+    if (raw !== null) {
+      memoryPalette = parseThemePalette(raw);
+    }
+    return memoryPalette;
   } catch {
-    return DEFAULT_THEME_PALETTE;
+    return memoryPalette;
   }
 }
 
 function readLogoSnapshot(): LogoVariantId {
   try {
-    return parseLogoVariant(
-      window.localStorage.getItem(LOGO_VARIANT_STORAGE_KEY),
-    );
+    const raw = window.localStorage.getItem(LOGO_VARIANT_STORAGE_KEY);
+    if (raw !== null) {
+      memoryLogo = parseLogoVariant(raw);
+    }
+    return memoryLogo;
   } catch {
-    return DEFAULT_LOGO_VARIANT;
+    return memoryLogo;
   }
 }
 
@@ -101,20 +107,22 @@ export function AppearanceProvider({
   }, [palette]);
 
   const setPalette = useCallback((next: ThemePaletteId) => {
+    memoryPalette = next;
     document.documentElement.dataset.theme = next;
     try {
       window.localStorage.setItem(THEME_PALETTE_STORAGE_KEY, next);
     } catch {
-      // Ignore storage quota / private mode failures.
+      // Ignore storage quota / private mode failures; memoryPalette preserves choice.
     }
     notifyListeners();
   }, []);
 
   const setLogo = useCallback((next: LogoVariantId) => {
+    memoryLogo = next;
     try {
       window.localStorage.setItem(LOGO_VARIANT_STORAGE_KEY, next);
     } catch {
-      // Ignore storage quota / private mode failures.
+      // Ignore storage quota / private mode failures; memoryLogo preserves choice.
     }
     notifyListeners();
   }, []);

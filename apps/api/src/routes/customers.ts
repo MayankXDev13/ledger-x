@@ -114,7 +114,7 @@ customersApp.post("/", async (ctx) => {
   const user = ctx.get("user");
   const { withDb } = ctx.get("deps");
 
-  const created = await withDb(ctx, async (db) => {
+  const { customer: created, isNew } = await withDb(ctx, async (db) => {
     // Client-supplied id: replaying an accepted offline write returns the
     // existing owned record rather than creating a duplicate.
     if (body.id) {
@@ -126,7 +126,7 @@ customersApp.post("/", async (ctx) => {
         )
         .limit(1);
 
-      if (existing) return existing;
+      if (existing) return { customer: existing, isNew: false };
     }
 
     const book = await ensureDefaultBook(db, user.id);
@@ -143,7 +143,7 @@ customersApp.post("/", async (ctx) => {
         })
         .returning();
 
-      return customer;
+      return { customer, isNew: true };
     } catch (error) {
       if (body.id && isUniqueViolation(error)) {
         const [owned] = await db
@@ -154,7 +154,7 @@ customersApp.post("/", async (ctx) => {
           )
           .limit(1);
 
-        if (owned) return owned;
+        if (owned) return { customer: owned, isNew: false };
         throw new ApiError(404, "Customer not found");
       }
 
@@ -162,12 +162,14 @@ customersApp.post("/", async (ctx) => {
     }
   });
 
-  await writeAudit(ctx, {
-    actorUserId: user.id,
-    action: "customer.create",
-    entityType: "customer",
-    entityId: created.id,
-  });
+  if (isNew) {
+    await writeAudit(ctx, {
+      actorUserId: user.id,
+      action: "customer.create",
+      entityType: "customer",
+      entityId: created.id,
+    });
+  }
 
   return ctx.json(created, 201);
 });
