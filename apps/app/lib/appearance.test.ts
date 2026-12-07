@@ -1,4 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import fs from "node:fs";
+import path from "node:path";
 import {
   DEFAULT_LOGO_VARIANT,
   DEFAULT_THEME_PALETTE,
@@ -43,5 +45,26 @@ describe("mobile theme palettes & logo variants", () => {
     expect(map["--lx-brand-primary-fill"]).toBe("29 78 216");
     expect(map["--lx-bg"]).toBe("9 11 16");
     expect(getThemeColors("chai-slate").brandFill).toBe("#0F5E63");
+  });
+
+  it("bundles launcher icon assets for all 5 logo variants", () => {
+    const assetsDir = path.resolve(import.meta.dir, "../assets");
+    expect(fs.existsSync(path.join(assetsDir, "icon.png"))).toBe(true);
+    expect(fs.existsSync(path.join(assetsDir, "adaptive-icon.png"))).toBe(true);
+    expect(
+      fs.existsSync(path.join(assetsDir, "adaptive-icon-background.png")),
+    ).toBe(true);
+
+    for (const variant of LOGO_VARIANTS) {
+      if (variant.id === DEFAULT_LOGO_VARIANT) continue;
+      for (const suffix of ["icon", "foreground", "background"]) {
+        const assetPath = path.join(
+          assetsDir,
+          "app-icons",
+          `${variant.id}-${suffix}.png`,
+        );
+        expect(fs.existsSync(assetPath)).toBe(true);
+      }
+    }
   });
 });
