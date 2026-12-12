@@ -14,6 +14,8 @@ Append-only trail in Neon's `audit_logs` table (Drizzle schema in
 - Data mutations only: `customer.*`, `transaction.*`, `tag.*`,
   `tag.associate`, `tag.dissociate` (create/update/delete).
   Reads (`GET` list/detail/dashboard) create no entries.
+  Write mutations made through the MCP v2 server (`/mcp`) include
+  `metadata.source = "mcp"` (see `docs/mcp-server.md`).
 
 ## Query
 

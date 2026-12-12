@@ -21,6 +21,10 @@
    `server-v2`, so its origin is `https://server-v2.mayankxdev13.workers.dev`.
    The `api.ledgex.mayankxdev.shop` custom domain is still commented out in
    `wrangler.jsonc` — that zone is not on this Cloudflare account yet.
+4. Database migrations are not run automatically during Worker deploys. Before
+   using the `/mcp` OAuth 2.1 endpoints on a Postgres database, apply
+   `0009_add-mcp-oauth-tables.sql` via `cd apps/api && bun run db:migrate`
+   (see `docs/mcp-server.md`).
 
 ## Web (Pages)
 

@@ -33,6 +33,9 @@ at any time. Web and mobile ship in lockstep on the same Workers API.
 - **Feature flags** — administrator-owned switches that withdraw a shipped
   feature for a whole deployment, with no redeploy and no client release
   (`docs/feature-flags.md`).
+- **MCP server (v2)** — authenticated Model Context Protocol v2 endpoint at
+  `/mcp` with OAuth 2.1 discovery, Google sign-in, scoped read/write ledger
+  tools, and audit logging (`docs/mcp-server.md`).
 
 ## Workspaces
 
@@ -105,6 +108,7 @@ bun run test   # API + web + mobile unit/contract tests (no live database requir
 | `docs/backup-r2.md` | Backup and restore procedures |
 | `docs/tags-removal.md` | Tags feature removal record |
 | `docs/api-specification.md` | Generated OpenAPI 3.0 contract and drift checks |
+| `docs/mcp-server.md` | Authenticated MCP v2 server (`/mcp`), OAuth 2.1 flow, client setup, and tool reference |
 | `docs/repo-audit-2026-11-17.md` | Dated whole-repo audit: delivery, docs drift, security |
 
 ## Per-workspace commands
