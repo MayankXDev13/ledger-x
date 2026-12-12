@@ -228,6 +228,7 @@ function TransactionForm({
                       variant="ghost"
                       className="min-h-11 text-brand-text"
                       onClick={() => {
+                        requestId.current = undefined;
                         setPicked(undefined);
                         setSubmitError(null);
                         form.reset({ transactionType: type, note: "", paymentMethod: null });

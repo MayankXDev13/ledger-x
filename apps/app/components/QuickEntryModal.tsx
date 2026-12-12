@@ -43,7 +43,8 @@ export function QuickEntryModal({
   const saving = useRef(false);
   const [selected, setSelected] = useState<Customer | null>(null);
   const [query, setQuery] = useState("");
-  const { customersQuery, customers, balances, balancesQuery } = useCustomerDirectory(visible);
+  const { customersQuery, customers, balances, balancesQuery, isOnline } =
+    useCustomerDirectory(visible);
 
   const close = () => {
     setSelected(null);
@@ -154,7 +155,8 @@ export function QuickEntryModal({
               </View>
             }
             renderItem={({ item }) => {
-              const current = !balancesQuery.isError ? balances[item.id]?.outstanding : undefined;
+              const current =
+                balancesQuery.isError && isOnline ? undefined : balances[item.id]?.outstanding;
               return (
                 <Pressable
                   accessibilityRole="button"

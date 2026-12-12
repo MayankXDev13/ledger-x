@@ -7,7 +7,7 @@ import { useOfflineQueue } from "./useOfflineQueue";
 export function useCustomerDirectory(enabled: boolean) {
   const customersQuery = useCustomers(enabled);
   const balancesQuery = useCustomerBalances(enabled);
-  const { pendingCustomers, queuedEntries } = useOfflineQueue();
+  const { pendingCustomers, queuedEntries, isOnline } = useOfflineQueue();
 
   const customers = useMemo<Customer[]>(() => {
     const server = customersQuery.data ?? [];
@@ -21,5 +21,5 @@ export function useCustomerDirectory(enabled: boolean) {
     () => projectBalances(balancesQuery.data, pendingCustomers, queuedEntries),
     [balancesQuery.data, pendingCustomers, queuedEntries],
   );
-  return { customersQuery, balancesQuery, customers, balances };
+  return { customersQuery, balancesQuery, customers, balances, isOnline };
 }
