@@ -5,10 +5,10 @@ SUPABASE_URL=
 SUPABASE_ANON_KEY=
 
 # --- Neon (target) ---
-# Pooled Neon connection string used by wrangler dev for the HYPERDRIVE binding.
-# In production, point the Hyperdrive binding (wrangler.jsonc) at the Neon pooled URL.
+# Use the same pooled Neon development URL for both Hyperdrive bindings.
 # Get this from Neon dashboard: pooled connection string.
 CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=
+CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_UNCACHED=
 
 # Postgres connection string used by drizzle-kit (db:generate / db:migrate / db:studio).
 # Point at the Neon branch during migration.

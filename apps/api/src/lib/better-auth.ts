@@ -5,10 +5,11 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer, jwt } from "better-auth/plugins";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Client as PgClient } from "pg";
+import type { Context } from "hono";
 import type { Db } from "../db";
 import * as schema from "../db/schema";
 import { auditLogs } from "../db/schema";
-import type { Bindings } from "../types/hono";
+import type { AppEnv, Bindings } from "../types/hono";
 import { browserLoginURL, trustedOrigins } from "./auth-redirects";
 
 export const MCP_SCOPES = [
@@ -28,6 +29,10 @@ export function mcpResourceURL(env: Bindings): string {
   return `${authBaseURL(env)}/mcp`;
 }
 
+function authHyperdrive(env: Bindings) {
+  return env.HYPERDRIVE_UNCACHED ?? env.HYPERDRIVE;
+}
+
 /**
  * Per-request Better Auth factory. The instance cannot live at module scope:
  * Workers have no `process.env` secrets there and every database connection
@@ -40,7 +45,7 @@ export function mcpResourceURL(env: Bindings): string {
  */
 export function getAuth(env: Bindings) {
   const client = new PgClient({
-    connectionString: env.HYPERDRIVE?.connectionString,
+    connectionString: authHyperdrive(env)?.connectionString,
   });
   const auth = createAuth(env, drizzle(client, { schema }), "session");
   return {
@@ -48,6 +53,19 @@ export function getAuth(env: Bindings) {
     release: () => client.end().catch(() => undefined),
     connect: () => client.connect(),
   };
+}
+
+// Registration checks for a resource link before inserting it. Authorization
+// must see the new link immediately, even when ledger reads use a cache.
+export function withMcpAuth(
+  ctx: Context<AppEnv>,
+  run: (auth: AuthInstance) => Promise<Response>,
+) {
+  return ctx.get("deps").withDb(
+    ctx,
+    (db) => run(createAuth(ctx.env, db, "mcp")),
+    authHyperdrive(ctx.env),
+  );
 }
 
 // Only OAuth and MCP requests need provider tables and resource seeding.

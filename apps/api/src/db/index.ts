@@ -9,6 +9,7 @@ export type Db = NodePgDatabase<typeof schema>;
 export type WithDb = <T>(
   ctx: Context<AppEnv>,
   fn: (db: Db) => Promise<T>,
+  binding?: Hyperdrive,
 ) => Promise<T>;
 
 export interface DbClient {
@@ -29,8 +30,8 @@ export function createWithDb(
   createClient: DbClientFactory = defaultClientFactory,
   createDb: DbFactory = defaultDbFactory,
 ): WithDb {
-  return async (ctx, fn) => {
-    const client = createClient(ctx.env.HYPERDRIVE.connectionString);
+  return async (ctx, fn, binding = ctx.env.HYPERDRIVE) => {
+    const client = createClient(binding.connectionString);
 
     try {
       await client.connect();

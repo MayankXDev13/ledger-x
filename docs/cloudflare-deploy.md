@@ -7,6 +7,8 @@
    wrangler hyperdrive create ledgerx-neon --connection-string="$NEON_POOL_URL"
    ```
    Put the returned `id` in `apps/api/wrangler.jsonc` (`hyperdrive[0].id`).
+   If this configuration caches queries, follow the auth setup below before
+   deploying. A single configuration with caching disabled also works.
 2. Set secrets (never commit):
    ```bash
    wrangler secret put BETTER_AUTH_SECRET
@@ -25,6 +27,35 @@
    using the `/mcp` OAuth 2.1 endpoints on a Postgres database, apply
    `0009_add-mcp-oauth-tables.sql` via `cd apps/api && bun run db:migrate`
    (see `docs/mcp-server.md`).
+
+### Fresh reads for authentication
+
+[Hyperdrive query caching](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/#read-after-write-behavior)
+can return a previous result after a write. For example, MCP registration
+checks for an existing resource link before inserting it. A cached empty
+result can make immediate authorization fail with `invalid_target`.
+
+Production uses `ledgerx-neon` for ledger queries and `ledgerx-auth` for
+authentication. Both are bound in `apps/api/wrangler.jsonc`. To set up a new
+environment, create a second configuration pointing at the **same database**
+from `apps/api`:
+
+```bash
+bunx wrangler hyperdrive create ledgerx-auth --connection-string="$NEON_POOL_URL" --caching-disabled
+```
+
+Set the ID of `HYPERDRIVE_UNCACHED` in `wrangler.jsonc` to the returned ID.
+Verify that
+`bunx wrangler hyperdrive get <returned ID>` reports `caching.disabled: true`.
+For local development with both bindings, set
+`CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_UNCACHED` to the
+same local database URL as the default binding.
+
+After deployment, Google sign-in, session checks, MCP OAuth, JWKS and token
+verification use the second binding. Ledger queries, including MCP tool data,
+still use `HYPERDRIVE`. If the second binding is absent, auth falls back to
+`HYPERDRIVE` and inherits its caching settings. Verify with a newly registered
+MCP client by starting authorization immediately after registration.
 
 ## Web (Pages)
 
