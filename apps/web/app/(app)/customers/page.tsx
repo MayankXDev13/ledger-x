@@ -1,6 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import {
+  balanceFilters,
+  balanceStatus,
+  customerMatcher,
+  type BalanceFilter,
+} from "@ledger-x/ledger-cache/customers";
 import { useCustomers, useCustomerBalances } from "@/hooks/useCustomers";
 import { useCollection } from "@/hooks/useCollection";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
@@ -48,10 +54,20 @@ export default function CustomersPage() {
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
+  const [filter, setFilter] = useState<BalanceFilter>("All");
+  const matches = customerMatcher(search);
   const filtered =
     customers?.filter(
-      (c) => c.name.toLowerCase().includes(search.toLowerCase()) || c.phone.includes(search),
+      (customer) =>
+        matches(customer) &&
+        (filter === "All" || balanceStatus(balances.get(customer.id)?.outstanding) === filter),
     ) ?? [];
+  const hasCustomers = !!customers?.length;
+  const waitingForBalances = filter !== "All" && balanceQuery.isLoading;
+  const addCustomer = () => {
+    setEditingCustomer(null);
+    setDialogOpen(true);
+  };
 
   const handleEdit = (customer: Customer) => {
     setEditingCustomer(customer);
@@ -60,27 +76,31 @@ export default function CustomersPage() {
 
   return (
     <>
-      <div className="flex flex-col gap-5 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto fade-up pb-40 lg:pb-8">
-        <CustomersHeader
-          total={customers?.length ?? 0}
-          onAdd={() => {
-            setEditingCustomer(null);
-            setDialogOpen(true);
-          }}
-        />
+      <div className="flex flex-col gap-5 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto pb-40 sm:pb-40 lg:pb-8">
+        <CustomersHeader total={customers?.length} shown={filtered.length} onAdd={addCustomer} />
 
-        {/* Search row */}
-        <div className="flex gap-3">
-          <div className="flex-1">
-            <CustomerSearch value={search} onChange={setSearch} />
+        {hasCustomers && (
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-5">
+            <div className="min-w-0 flex-1">
+              <CustomerSearch value={search} onChange={setSearch} />
+            </div>
+            <div
+              role="group"
+              aria-label="Filter by balance"
+              className="flex justify-between border-b border-border sm:gap-1"
+            >
+              {balanceFilters.map((option) => (
+                <button
+                  key={option}
+                  aria-pressed={filter === option}
+                  onClick={() => setFilter(option)}
+                  className="min-h-11 flex-1 border-b-2 border-transparent px-2 text-sm font-medium text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-brand aria-pressed:font-bold aria-pressed:text-brand-text sm:px-3"
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-
-        {/* Results count */}
-        {search && !isLoading && (
-          <p className="text-xs text-muted-foreground -mt-2">
-            {filtered.length} result{filtered.length !== 1 ? "s" : ""} for &ldquo;{search}&rdquo;
-          </p>
         )}
 
         {(balanceQuery.isError || (incomplete && !balanceQuery.isLoading)) && (
@@ -88,7 +108,9 @@ export default function CustomersPage() {
             role="status"
             className="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm"
           >
-            {balancesData && !incomplete ? "Some balances may be outdated." : "Some balances are unavailable."}
+            {balancesData && !incomplete
+              ? "Some balances may be outdated."
+              : "Some balances are unavailable."}
             <Button variant="outline" className="min-h-11" onClick={() => balanceQuery.refetch()}>
               Retry
             </Button>
@@ -100,39 +122,38 @@ export default function CustomersPage() {
             message="The customer list did not load. Nothing has been changed."
             onRetry={() => refetch()}
           />
-        ) : filtered.length > 0 || isLoading ? (
+        ) : filtered.length > 0 || isLoading || waitingForBalances ? (
           <CustomerGrid
             customers={filtered}
             balances={balances}
             balancesLoading={balanceQuery.isLoading}
-            isLoading={isLoading}
+            isLoading={isLoading || waitingForBalances}
             onEdit={handleEdit}
             onDelete={setDeletingId}
           />
         ) : (
           <EmptyCustomers
-            search={search}
-            onAdd={() => {
-              setEditingCustomer(null);
-              setDialogOpen(true);
+            filtered={hasCustomers}
+            onReset={() => {
+              setSearch("");
+              setFilter("All");
             }}
+            onAdd={addCustomer}
           />
         )}
       </div>
-      {/* Mobile FAB — positioned above MobileBottomNav so bottom navigation remains reachable. */}
-      <div className="lg:hidden fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] left-0 right-0 px-4 py-3 bg-background/90 backdrop-blur-xl border-t border-border z-30">
-        <Button
-          className="w-full h-12 gap-2 bg-gradient-brand text-primary-foreground font-bold text-sm shadow-lg shadow-primary/20"
-          onClick={() => {
-            setEditingCustomer(null);
-            setDialogOpen(true);
-          }}
-          id="mobile-add-customer"
-        >
-          <Plus className="w-4 h-4" aria-hidden="true" />
-          Add Customer
-        </Button>
-      </div>
+      {hasCustomers && (
+        <div className="lg:hidden fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] inset-x-0 px-4 py-3 bg-background border-t border-border z-30">
+          <Button
+            className="w-full h-12 gap-2 font-bold"
+            onClick={addCustomer}
+            id="mobile-add-customer"
+          >
+            <Plus aria-hidden="true" />
+            Add Customer
+          </Button>
+        </div>
+      )}
 
       <CustomerDialog
         open={dialogOpen}
