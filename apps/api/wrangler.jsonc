@@ -8,12 +8,13 @@
     {
       "binding": "HYPERDRIVE",
       "id": "232bda38d68648548fe846467f1806ab"
+    },
+    {
+      // Keep query caching disabled on this configuration for OAuth and sessions.
+      "binding": "HYPERDRIVE_UNCACHED",
+      "id": "c4dfc7ea18694001ae5b56c2a24c3e99"
     }
   ],
-  // NOTE: Hyperdrive query caching is disabled at the config level
-  // (wrangler hyperdrive update <id> --caching-disabled) because cached
-  // session reads would accept revoked tokens. wrangler.jsonc has no
-  // per-binding caching key.
   "r2_buckets": [
     {
       "binding": "BACKUP_BUCKET",

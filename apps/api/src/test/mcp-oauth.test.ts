@@ -3,7 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { createHash } from "node:crypto";
 import { readdir } from "node:fs/promises";
-import type { Db } from "../db";
+import { createWithDb, type Db } from "../db";
 import * as schema from "../db/schema";
 import { makeTestApp, requestApp } from "./helpers";
 
@@ -17,11 +17,20 @@ test("MCP discovery, loopback registration, consent, PKCE and read-only access",
       await pg.exec(await Bun.file(dir + "/" + file).text());
     }
     const db = drizzle(pg, { schema });
+    const connections: string[] = [];
     const app = makeTestApp({
-      withDb: async (_ctx, run) => run(db as unknown as Db),
+      withDb: createWithDb(
+        (url) => {
+          connections.push(url);
+          return { connect: async () => {}, end: async () => {} };
+        },
+        () => db as unknown as Db,
+      ),
     });
     const origin = "http://localhost:8787";
     const env = {
+      HYPERDRIVE: { connectionString: "postgres://default/db" } as Hyperdrive,
+      HYPERDRIVE_UNCACHED: { connectionString: "postgres://fresh/db" } as Hyperdrive,
       BETTER_AUTH_URL: origin,
       BETTER_AUTH_SECRET: "0123456789abcdef".repeat(4),
       GOOGLE_CLIENT_ID: "test-client-id",
@@ -133,7 +142,7 @@ test("MCP discovery, loopback registration, consent, PKCE and read-only access",
     const grant = (await exchange.json()) as { access_token: string };
     expect(grant.access_token).toBeString();
     expect(grant).toMatchObject({ scope: "ledger:read" });
-    const list = (bearer: string) =>
+    const rpc = (bearer: string, method: string, params = {}) =>
       request("/mcp", {
         method: "POST",
         headers: {
@@ -141,19 +150,26 @@ test("MCP discovery, loopback registration, consent, PKCE and read-only access",
           "content-type": "application/json",
           accept: "application/json, text/event-stream",
         },
-        body: JSON.stringify({
-          id: 1,
-          jsonrpc: "2.0",
-          method: "tools/list",
-          params: {},
-        }),
+        body: JSON.stringify({ id: 1, jsonrpc: "2.0", method, params }),
       });
-    expect((await list(token)).status).toBe(401);
-    const tools = await list(grant.access_token);
+    expect((await rpc(token, "tools/list")).status).toBe(401);
+    const tools = await rpc(grant.access_token, "tools/list");
     expect(tools.status).toBe(200);
     const body = await tools.text();
     expect(body).toContain("list_customers");
     expect(body).not.toContain("delete_customer");
+
+    // Discovery, registration, immediate authorization, token exchange and
+    // verification all use the fresh connection. Tool data keeps the default.
+    expect(new Set(connections)).toEqual(new Set(["postgres://fresh/db"]));
+    connections.length = 0;
+    const book = await rpc(grant.access_token, "tools/call", {
+      name: "get_default_book",
+      arguments: {},
+    });
+    expect(book.status).toBe(200);
+    expect(await book.text()).toContain('"result"');
+    expect(connections).toEqual(["postgres://fresh/db", "postgres://default/db"]);
   } finally {
     await pg.close();
   }

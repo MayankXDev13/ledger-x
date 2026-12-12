@@ -16,7 +16,7 @@ import featureFlagsApp from "./routes/feature-flags";
 import sampleDataApp from "./routes/sample-data";
 import mcpApp from "./routes/mcp";
 import oauthUiApp from "./routes/oauth-ui";
-import { authBaseURL, createAuth, getAuth } from "./lib/better-auth";
+import { authBaseURL, getAuth, withMcpAuth } from "./lib/better-auth";
 import {
   resolveErrorCallbackURL,
   trustedOrigins,
@@ -174,7 +174,7 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
   // Better Auth's issuer is /api/auth. Mount discovery at its issuer-specific
   // paths and serve the protected resource metadata at the MCP resource path.
   const handleMcpAuth: MiddlewareHandler<AppEnv> = (ctx) =>
-    deps.withDb(ctx, (db) => createAuth(ctx.env, db, "mcp").handler(ctx.req.raw));
+    withMcpAuth(ctx, (auth) => auth.handler(ctx.req.raw));
   app.get("/.well-known/oauth-protected-resource", handleMcpAuth);
   app.get("/.well-known/oauth-protected-resource/mcp", handleMcpAuth);
   app.get("/.well-known/oauth-authorization-server/api/auth", handleMcpAuth);

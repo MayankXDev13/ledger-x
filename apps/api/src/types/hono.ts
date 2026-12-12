@@ -10,6 +10,8 @@ export type AuthUser = {
 
 export type Bindings = {
   HYPERDRIVE: Hyperdrive;
+  // Same database, with Hyperdrive query caching disabled for auth reads.
+  HYPERDRIVE_UNCACHED?: Hyperdrive;
   TRUSTED_ORIGINS?: string;
   BETTER_AUTH_SECRET?: string;
   BETTER_AUTH_URL?: string;
