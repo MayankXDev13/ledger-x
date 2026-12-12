@@ -3,12 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { dashboardApi } from "@/lib/api";
 
-export const dashboardKeys = {
-  all: ["dashboard"] as const,
-  metrics: () => [...dashboardKeys.all, "metrics"] as const,
-  recentTransactions: () => [...dashboardKeys.all, "recent-transactions"] as const,
-  analytics: () => [...dashboardKeys.all, "analytics"] as const,
-};
+import { dashboardKeys } from "@ledger-x/ledger-cache/keys";
+export { dashboardKeys };
 
 /**
  * Polling is the fallback for writes made elsewhere (another device, another

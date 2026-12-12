@@ -13,6 +13,7 @@
     "check:visual-tokens": "bun run scripts/check-visual-tokens.ts"
   },
   "dependencies": {
+    "@ledger-x/ledger-cache": "workspace:*",
     "@better-auth/expo": "^1.7.17",
     "@expo-google-fonts/ibm-plex-mono": "^0.4.1",
     "@expo-google-fonts/mukta": "^0.4.1",

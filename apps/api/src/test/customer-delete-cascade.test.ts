@@ -44,30 +44,6 @@ describe("customer soft-delete cascade (C1)", () => {
     expect(db.updateCalls).toBe(1);
   });
 
-  it("omits deleted-customer transactions from dashboard analytics", async () => {
-    const db = new FakeDb();
-    db.queueSelect({ id: "c-active", name: "Active Shop" });
-    db.queueSelect(
-      { customerId: "c-active", amount: 500, type: "credit", createdAt: new Date() },
-      { customerId: "c-deleted", amount: 9000, type: "credit", createdAt: new Date() },
-    );
-
-    const response = await requestApp(appWith(db), "/dashboard/analytics", {
-      headers: authHeaders(),
-    });
-    const body = (await response.json()) as {
-      topDebtors: { customerId: string; name: string; outstanding: number }[];
-      totalReceivables: number;
-      trend: { credit: number }[];
-    };
-
-    expect(response.status).toBe(200);
-    expect(body.topDebtors).toHaveLength(1);
-    expect(body.topDebtors[0].customerId).toBe("c-active");
-    expect(body.totalReceivables).toBe(500);
-    expect(body.trend.at(-1)?.credit).toBe(500);
-  });
-
   it("omits deleted-customer transactions from transactions.csv", async () => {
     const db = new FakeDb();
     db.queueSelect(

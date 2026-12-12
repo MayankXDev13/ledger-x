@@ -40,6 +40,7 @@ at any time. Web and mobile ship in lockstep on the same Workers API.
 | --- | --- | --- |
 | `apps/app` | `@ledger-x/app` | Expo / React Native (expo-router, NativeWind) |
 | `apps/web` | `@ledger-x/web` | Next.js App Router, Tailwind CSS, shadcn/radix UI |
+| `packages/ledger-cache` | `@ledger-x/ledger-cache` | Shared TanStack Query keys and transaction reconciliation |
 | `apps/api` | `@ledger-x/api` | Hono on Cloudflare Workers, Drizzle ORM, Supabase Postgres via Hyperdrive |
 
 ## Requirements

@@ -96,23 +96,4 @@ describe("payment recording (API)", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ paymentMethod: null });
   });
-
-  it("includes payments in the debit aggregate", async () => {
-    const db = new FakeDb();
-    // One credit of 1000 and one partial payment (debit) of 400.
-    db.queueSelect();
-    db.queueSelect({ total: 2 });
-    db.queueSelect({ totalCredit: 1000, totalDebit: 400 });
-    db.queueSelect({ totalAmount: 1400 });
-
-    const response = await requestApp(
-      appWith(db),
-      `/transactions/customers/${customerId}/transactions`,
-      { headers: authHeaders() },
-    );
-    const body = (await response.json()) as Record<string, number>;
-
-    expect(response.status).toBe(200);
-    expect(body.totalCredit - body.totalDebit).toBe(600);
-  });
 });

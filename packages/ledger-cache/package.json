@@ -1,0 +1,20 @@
+{
+  "name": "@ledger-x/ledger-cache",
+  "private": true,
+  "version": "1.0.0",
+  "exports": {
+    ".": "./index.ts",
+    "./keys": "./keys.ts"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.101.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4",
+    "typescript": "^6.0.3"
+  }
+}

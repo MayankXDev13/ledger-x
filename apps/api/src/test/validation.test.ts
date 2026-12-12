@@ -70,9 +70,7 @@ describe("transaction query validation", () => {
     const db = new FakeDb();
     const transaction = { id: "tx-1", amount: 100, type: "credit" };
     db.queueSelect(transaction);
-    db.queueSelect({ total: 1 });
-    db.queueSelect({ totalCredit: 100, totalDebit: 0 });
-    db.queueSelect({ totalAmount: 100 });
+    db.queueSelect({ total: 1, totalCredit: 100, totalDebit: 0 });
 
     const response = await request(
       appWith(db),

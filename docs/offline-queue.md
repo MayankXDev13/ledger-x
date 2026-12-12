@@ -11,8 +11,8 @@ connectivity are never lost and never duplicated.
 - The queue is **strictly FIFO** (`seq` ordering): a customer created offline is
   replayed before the transactions that reference its id.
 - On success the item is marked `synced`. On a permanent rejection
-  (`4xx` except 408/429) it becomes a **visible failed item** with the server's
-  error message — never silently dropped. On network errors and `5xx` it stays
+  (`4xx` except 401/408/429) it becomes a **visible failed item** with the server's
+  error message — never silently dropped. On session expiry, timeouts, rate limits, network errors and `5xx` it stays
   `pending` and is retried automatically.
 - A transient failure stops the replay pass so later, order-dependent writes
   are not attempted against a still-offline server.
@@ -49,10 +49,15 @@ from the API after reconnect.
 
 ## Implementation map
 
-- Pure core: `apps/app/lib/queue-core.ts` (ordering, dedup, failure
-  classification) — unit-tested in `queue-core.test.ts`.
-- SQLite queue: `apps/app/lib/offline-queue.ts`.
-- Controller/triggers: `apps/app/hooks/useOfflineQueue.ts` (connectivity change
-  + app foreground replay) and `apps/app/components/OfflinePendingBar.tsx`.
-- Server idempotency: client-supplied `id` on `POST /customers` and
+- `apps/app/lib/write-queue.ts` owns SQLite storage, replay and submission
+  outcomes for one user. The file-backed tests in `write-queue.test.ts` reopen
+  the database and exercise the production SQL with a scripted sender.
+- `apps/app/lib/offline-queue.ts` connects Expo SQLite, device UUID generation
+  and the HTTP client. `queue-core.ts` handles retry classification, replay
+  scheduling and the pending rows used by screens.
+- `apps/app/hooks/useOfflineQueue.tsx` supplies session, connectivity and
+  foreground triggers. It sends accepted server records to
+  `@ledger-x/ledger-cache` once per batch. Failed items remain available in
+  `apps/app/components/OfflinePendingBar.tsx` for retry or discard.
+- Server idempotency uses client-supplied `id` on `POST /customers` and
   `POST /transactions` (see `apps/api/src/test/idempotency.test.ts`).

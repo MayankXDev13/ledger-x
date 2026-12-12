@@ -1,6 +1,4 @@
-// Pure core of the offline write queue. Kept free of expo/sqlite imports so
-// `bun test` can cover ordering, deduplication, and retry classification
-// without a device or native module.
+// Shared retry classification, replay scheduling and pending UI projections.
 
 export type QueueKind = "customer.create" | "transaction.create";
 
@@ -20,22 +18,6 @@ export interface QueueItem {
   lastError: string | null;
 }
 
-/** Items the processor should attempt: pending, in enqueue order. */
-export function pendingInOrder(items: QueueItem[]): QueueItem[] {
-  return items
-    .filter((item) => item.status === "pending")
-    .sort((a, b) => a.seq - b.seq);
-}
-
-/**
- * Deduplicate by device id: enqueueing a retry of an item that is still
- * queued (any non-synced state) is a no-op. Synced items can never repeat
- * because the server treats a replay of the id as idempotent.
- */
-export function isDuplicate(items: QueueItem[], id: string): boolean {
-  return items.some((item) => item.id === id && item.status !== "synced");
-}
-
 export type FailureKind = "permanent" | "transient";
 
 /**
@@ -50,54 +32,6 @@ export function classifyFailure(status: number | null): FailureKind {
   if (status >= 400) return "permanent";
   return "transient";
 }
-
-/** Outcome of one processing attempt over a queue snapshot. */
-export type ProcessOutcome =
-  | { id: string; result: "synced"; syncedAt: string }
-  | { id: string; result: "failed"; error: string }
-  | { id: string; result: "retry"; error: string };
-
-export function applyOutcome(
-  items: QueueItem[],
-  outcome: ProcessOutcome,
-): QueueItem[] {
-  return items.map((item) => {
-    if (item.id !== outcome.id) return item;
-
-    if (outcome.result === "synced") {
-      return {
-        ...item,
-        status: "synced",
-        syncedAt: outcome.syncedAt,
-        lastError: null,
-        attempts: item.attempts + 1,
-      };
-    }
-
-    if (outcome.result === "failed") {
-      return {
-        ...item,
-        status: "failed",
-        lastError: outcome.error,
-        attempts: item.attempts + 1,
-      };
-    }
-
-    // Retry: stays pending so the next replay picks it up again.
-    return {
-      ...item,
-      status: "pending",
-      lastError: outcome.error,
-      attempts: item.attempts + 1,
-    };
-  });
-}
-
-/** The next pending item, respecting dependency order via `seq`. */
-export function nextPending(items: QueueItem[]): QueueItem | null {
-  return pendingInOrder(items)[0] ?? null;
-}
-
 
 /**
  * Guards the queue against two concurrent replays while coalescing follow-up
@@ -187,7 +121,9 @@ export interface QueuedEntry {
  */
 export function queuedEntriesFrom(items: QueueItem[]): QueuedEntry[] {
   return items
-    .filter((item) => item.kind === "transaction.create" && item.status === "pending")
+    .filter(
+      (item) => item.kind === "transaction.create" && item.status === "pending",
+    )
     .map((item) => ({
       id: item.id,
       customerId: String(item.payload.customerId ?? ""),
@@ -207,44 +143,6 @@ export interface PendingCustomer {
   phone: string;
 }
 
-/**
- * The payload a queued write is replayed with.
- *
- * The device-generated id travels with the payload, so a replay of the same
- * queued write reaches the server under the same id and the server returns
- * the record it already holds instead of creating a second one.
- */
-export function queuePayload(
-  id: string,
-  payload: Record<string, unknown>,
-): Record<string, unknown> {
-  return { ...payload, id };
-}
-
-/**
- * The rejection a submission has to surface, if any.
- *
- * A write the server permanently rejected must be reported by the screen that
- * submitted it, not left as a silent failure in the queue. A write that is
- * still pending (the device is offline) or that the server accepted reports
- * nothing: both are legitimate outcomes of a submission.
- */
-export function submissionRejection(
-  items: QueueItem[],
-  id: string,
-): string | null {
-  const item = items.find((entry) => entry.id === id);
-  if (!item || item.status !== "failed") return null;
-  return item.lastError ?? "The server rejected this entry";
-}
-
-/**
- * The queued entries a server list does not hold yet.
- *
- * A screen shows these next to the server's own rows: an entry the server
- * has not accepted is still pending, and an entry the server accepted but has
- * not published yet stays in the list instead of blinking out of it.
- */
 export function entriesNotIn(
   queued: QueuedEntry[],
   serverIds: readonly string[],
@@ -256,7 +154,9 @@ export function entriesNotIn(
 /** Projects the queue into the customers that are still waiting to sync. */
 export function pendingCustomersFrom(items: QueueItem[]): PendingCustomer[] {
   return items
-    .filter((item) => item.kind === "customer.create" && item.status !== "synced")
+    .filter(
+      (item) => item.kind === "customer.create" && item.status === "pending",
+    )
     .map((item) => ({
       id: item.id,
       name: String(item.payload.name ?? ""),

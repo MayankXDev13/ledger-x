@@ -3,13 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { statementsApi } from "@/lib/api";
 
-export const statementKeys = {
-  all: ["statements"] as const,
-  customer: (
-    customerId: string,
-    params?: { start?: string; end?: string },
-  ) => [...statementKeys.all, customerId, params ?? {}] as const,
-};
+import { statementKeys } from "@ledger-x/ledger-cache/keys";
+export { statementKeys };
 
 export function useStatement(
   customerId: string,

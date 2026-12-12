@@ -24,6 +24,7 @@
       "devDependencies": {
         "@apidevtools/swagger-parser": "^13.1.0",
         "@cloudflare/workers-types": "^4.20260610.1",
+        "@electric-sql/pglite": "^0.6.3",
         "@types/bun": "^1.4.4",
         "@types/pg": "^8.20.0",
         "ajv": "^8.20.0",
@@ -44,6 +45,7 @@
         "@expo-google-fonts/mukta": "^0.4.1",
         "@expo/vector-icons": "^15.1.1",
         "@hookform/resolvers": "^5.2.2",
+        "@ledger-x/ledger-cache": "workspace:*",
         "@react-native-async-storage/async-storage": "2.2.0",
         "@tanstack/react-query": "^5.101.0",
         "better-auth": "^1.7.17",
@@ -119,6 +121,7 @@
         "@base-ui/react": "^1.6.0",
         "@hookform/error-message": "^2.0.1",
         "@hookform/resolvers": "^5.4.0",
+        "@ledger-x/ledger-cache": "workspace:*",
         "@tanstack/react-query": "^5.101.0",
         "@tanstack/react-query-devtools": "^5.101.0",
         "axios": "^1.18.0",
@@ -158,6 +161,17 @@
         "eslint-config-next": "16.2.9",
         "tailwindcss": "^4",
         "typescript": "^5",
+      },
+    },
+    "packages/ledger-cache": {
+      "name": "@ledger-x/ledger-cache",
+      "version": "1.0.0",
+      "dependencies": {
+        "@tanstack/react-query": "^5.101.0",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.4.4",
+        "typescript": "^6.0.3",
       },
     },
   },
@@ -369,6 +383,8 @@
     "@dotenvx/primitives": ["@dotenvx/primitives@0.8.0", "", {}, "sha512-VYJy0uhFm9zTJ1TxBaW/pA8bjbOM/OttaNMwZ1RHG4JKyRG7DhSdiqD1ipQoAyoD22olUtxbP78W9xY3Wd11bg=="],
 
     "@drizzle-team/brocli": ["@drizzle-team/brocli@0.10.2", "", {}, "sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w=="],
+
+    "@electric-sql/pglite": ["@electric-sql/pglite@0.6.3", "", {}, "sha512-iTCYXXUbH81ZxLZ2A79/pOSpVfPlP2lzxmWSCKTfvI6C6MoXuouHPl/PJwSPbvdq9YzJX+Vqp0SmsmykrUAYOQ=="],
 
     "@emnapi/runtime": ["@emnapi/runtime@1.11.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA=="],
 
@@ -633,6 +649,8 @@
     "@ledger-x/api": ["@ledger-x/api@workspace:apps/api"],
 
     "@ledger-x/app": ["@ledger-x/app@workspace:apps/app"],
+
+    "@ledger-x/ledger-cache": ["@ledger-x/ledger-cache@workspace:packages/ledger-cache"],
 
     "@ledger-x/web": ["@ledger-x/web@workspace:apps/web"],
 
