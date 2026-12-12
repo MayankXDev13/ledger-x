@@ -1,13 +1,31 @@
 import { betterAuth } from "better-auth";
 import { expo } from "@better-auth/expo";
+import { mcp } from "@better-auth/mcp";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { bearer } from "better-auth/plugins";
+import { bearer, jwt } from "better-auth/plugins";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Client as PgClient } from "pg";
 import * as schema from "../db/schema";
 import { auditLogs } from "../db/schema";
 import type { Bindings } from "../types/hono";
 import { browserLoginURL, trustedOrigins } from "./auth-redirects";
+
+export const MCP_SCOPES = [
+  "openid",
+  "profile",
+  "email",
+  "offline_access",
+  "ledger:read",
+  "ledger:write",
+] as const;
+
+export function authBaseURL(env: Bindings): string {
+  return (env.BETTER_AUTH_URL || "http://localhost:8787").replace(/\/+$/, "");
+}
+
+export function mcpResourceURL(env: Bindings): string {
+  return `${authBaseURL(env)}/mcp`;
+}
 
 /**
  * Per-request Better Auth factory. The instance cannot live at module scope:
@@ -38,6 +56,14 @@ export function getAuth(env: Bindings) {
   const client = new PgClient({
     connectionString: env.HYPERDRIVE.connectionString,
   });
+  let connected = false;
+  const originalQuery = client.query.bind(client);
+  client.query = ((...args: Parameters<typeof client.query>) => {
+    if (!connected) {
+      return Promise.reject(new Error("Database client is not connected"));
+    }
+    return originalQuery(...args);
+  }) as typeof client.query;
   const db = drizzle(client, { schema });
 
   // Audit writes must never break authentication.
@@ -59,8 +85,11 @@ export function getAuth(env: Bindings) {
     }
   }
 
+  const baseURL = authBaseURL(env);
+  const mcpResource = mcpResourceURL(env);
+
   const auth = betterAuth({
-    baseURL: env.BETTER_AUTH_URL || "http://localhost:8787",
+    baseURL,
     secret: env.BETTER_AUTH_SECRET,
     // Failed OAuth callbacks must land on a page we own, never Better Auth's
     // standalone default error page at `${baseURL}/error`.
@@ -82,7 +111,20 @@ export function getAuth(env: Bindings) {
       },
     },
     session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24 },
-    plugins: [expo(), bearer()],
+    plugins: [
+      expo(),
+      bearer(),
+      jwt(),
+      mcp({
+        loginPage: "/oauth/login",
+        consentPage: "/oauth/consent",
+        resource: mcpResource,
+        scopes: [...MCP_SCOPES],
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: true,
+        resourceSeedScope: "process",
+      }),
+    ],
     databaseHooks: {
       user: {
         create: {
@@ -125,10 +167,12 @@ export function getAuth(env: Bindings) {
   return {
     auth,
     async release() {
+      connected = false;
       await client.end().catch(() => undefined);
     },
     async connect() {
       await client.connect();
+      connected = true;
     },
   };
 }

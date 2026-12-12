@@ -28,9 +28,23 @@ export type VerifyToken = (
   token: string,
 ) => Promise<AuthUser | null>;
 
+export type McpAuthResult = {
+  userId: string;
+  token: string;
+  clientId: string;
+  scopes: string[];
+  expiresAt?: number;
+};
+
+export type McpAuthenticator = (
+  ctx: Context<AppEnv>,
+  handler: (request: Request, auth: McpAuthResult) => Promise<Response>,
+) => Promise<Response>;
+
 export type AppDependencies = {
   verifyToken: VerifyToken;
   withDb: WithDb;
+  authenticateMcp?: McpAuthenticator;
 };
 
 export type Variables = {

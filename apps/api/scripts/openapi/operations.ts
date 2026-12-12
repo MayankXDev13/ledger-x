@@ -102,11 +102,100 @@ export const OPERATIONS: Record<string, OperationDefinition> = {
   "ALL /api/auth/*": {
     summary: "Better Auth request handler",
     description:
-      "Pass-through for all Better Auth endpoints (OAuth callback, session, sign-out). Every HTTP method is handled.",
+      "Pass-through for all Better Auth endpoints (OAuth callback, session, sign-out, OAuth 2.1 MCP provider, JWKS). Every HTTP method is handled.",
     tags: ["auth"],
     auth: false,
     responses: {
       200: { description: "Response produced by the Better Auth handler" },
+    },
+  },
+  "ALL /.well-known/oauth-protected-resource": {
+    summary: "OAuth 2.0 Protected Resource Metadata (RFC 9728)",
+    description:
+      "Serves RFC 9728 protected resource metadata for MCP OAuth discovery (GET/HEAD).",
+    tags: ["mcp"],
+    auth: false,
+    responses: {
+      200: { description: "Protected resource metadata JSON" },
+    },
+  },
+  "ALL /.well-known/oauth-protected-resource/*": {
+    summary: "OAuth 2.0 Protected Resource Metadata for path-scoped resources",
+    description:
+      "Serves RFC 9728 protected resource metadata for resource paths such as `/mcp` (GET/HEAD).",
+    tags: ["mcp"],
+    auth: false,
+    responses: {
+      200: { description: "Protected resource metadata JSON" },
+    },
+  },
+  "ALL /.well-known/oauth-authorization-server": {
+    summary: "OAuth 2.0 Authorization Server Metadata (RFC 8414)",
+    description:
+      "Serves RFC 8414 authorization server discovery metadata for MCP clients (GET/HEAD).",
+    tags: ["mcp"],
+    auth: false,
+    responses: {
+      200: { description: "Authorization server metadata JSON" },
+    },
+  },
+  "ALL /.well-known/oauth-authorization-server/*": {
+    summary: "OAuth 2.0 Authorization Server Metadata (path-scoped)",
+    description:
+      "Serves path-scoped RFC 8414 authorization server discovery metadata (GET/HEAD).",
+    tags: ["mcp"],
+    auth: false,
+    responses: {
+      200: { description: "Authorization server metadata JSON" },
+    },
+  },
+  "ALL /.well-known/openid-configuration": {
+    summary: "OpenID Connect Discovery Metadata",
+    description: "Serves OpenID Connect provider configuration metadata (GET/HEAD).",
+    tags: ["mcp"],
+    auth: false,
+    responses: {
+      200: { description: "OpenID configuration JSON" },
+    },
+  },
+  "GET /oauth/login": {
+    summary: "Same-origin Google sign-in page for MCP OAuth 2.1",
+    description:
+      "Renders a browser sign-in page that redirects through `/api/auth/redirect/google` and resumes `/api/auth/oauth2/authorize`.",
+    tags: ["mcp"],
+    auth: false,
+    responses: {
+      200: {
+        description: "HTML login page",
+        content: { "text/html": { schema: { type: "string" } } },
+      },
+    },
+  },
+  "GET /oauth/consent": {
+    summary: "Same-origin consent page for MCP OAuth 2.1",
+    description:
+      "Renders the OAuth 2.1 consent UI where users approve or deny requested MCP scopes.",
+    tags: ["mcp"],
+    auth: false,
+    responses: {
+      200: {
+        description: "HTML consent page",
+        content: { "text/html": { schema: { type: "string" } } },
+      },
+    },
+  },
+  "ALL /mcp": {
+    summary: "Model Context Protocol (MCP) v2 Streamable HTTP endpoint",
+    description:
+      "Authenticated MCP v2 endpoint protected by Better Auth OAuth 2.1 (`@better-auth/mcp`) and served via `@modelcontextprotocol/server`. Supports modern 2026-07-28 per-request MCP traffic and 2025-era stateless Streamable HTTP.",
+    tags: ["mcp"],
+    auth: true,
+    responses: {
+      200: { description: "JSON-RPC 2.0 response or SSE stream" },
+      401: {
+        description:
+          "Unauthenticated; includes RFC 9728 `WWW-Authenticate` header for OAuth discovery",
+      },
     },
   },
 

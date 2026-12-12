@@ -14,6 +14,8 @@ import settingsApp from "./routes/settings";
 import collectionApp from "./routes/collection";
 import featureFlagsApp from "./routes/feature-flags";
 import sampleDataApp from "./routes/sample-data";
+import mcpApp from "./routes/mcp";
+import oauthUiApp from "./routes/oauth-ui";
 import { getAuth } from "./lib/better-auth";
 import {
   resolveErrorCallbackURL,
@@ -28,6 +30,7 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
   const deps: AppDependencies = {
     verifyToken: overrides.verifyToken ?? defaultVerifyToken,
     withDb: overrides.withDb ?? defaultWithDb,
+    authenticateMcp: overrides.authenticateMcp,
   };
 
   const app = new Hono<AppEnv>();
@@ -47,8 +50,20 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
         return allowed.includes(origin) ? origin : undefined;
       },
       allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-      allowHeaders: ["Content-Type", "Authorization"],
-      exposeHeaders: ["set-auth-token", "Content-Disposition"],
+      allowHeaders: [
+        "Content-Type",
+        "Authorization",
+        "MCP-Protocol-Version",
+        "Mcp-Session-Id",
+        "DPoP",
+      ],
+      exposeHeaders: [
+        "set-auth-token",
+        "Content-Disposition",
+        "WWW-Authenticate",
+        "MCP-Protocol-Version",
+        "Mcp-Session-Id",
+      ],
       credentials: true,
     }),
   );
@@ -176,7 +191,11 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
       ) {
         const token = res.headers.get("set-auth-token");
         const location = res.headers.get("location");
-        if (token && location) {
+        // Skip fragment token handoff when resuming a same-origin OAuth 2.1
+        // authorize flow (the session cookie is already same-site on server-v2).
+        const isOAuthResume =
+          location?.includes("/api/auth/oauth2/authorize") ?? false;
+        if (token && location && !isOAuthResume) {
           const sep = location.includes("#") ? "&" : "#";
           const newHeaders = new Headers(res.headers);
           newHeaders.set("Cache-Control", "no-store");
@@ -197,6 +216,30 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
       await release();
     }
   });
+
+  // RFC 9728 Protected Resource Metadata + RFC 8414 Authorization Server
+  // Metadata + OIDC Discovery endpoints served by Better Auth's MCP plugin.
+  const handleWellKnown: MiddlewareHandler<AppEnv> = async (ctx) => {
+    const { auth, connect, release } = getAuth(ctx.env);
+    try {
+      await connect();
+      return await auth.handler(ctx.req.raw);
+    } finally {
+      await release();
+    }
+  };
+  for (const path of [
+    "/.well-known/oauth-protected-resource",
+    "/.well-known/oauth-protected-resource/*",
+    "/.well-known/oauth-authorization-server",
+    "/.well-known/oauth-authorization-server/*",
+    "/.well-known/openid-configuration",
+  ]) {
+    app.all(path, handleWellKnown);
+  }
+
+  app.route("/oauth", oauthUiApp);
+  app.route("/mcp", mcpApp);
   app.route("/customers", customersApp);
   app.route("/transactions", transactionsApp);
   app.route("/dashboard", dashboardApp);
