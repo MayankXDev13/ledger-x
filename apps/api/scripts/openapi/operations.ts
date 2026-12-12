@@ -1,4 +1,4 @@
-import type { ZodType } from "zod";
+import { z, type ZodType } from "zod";
 import * as validators from "../../src/validators";
 import {
   errorResponses,
@@ -14,7 +14,7 @@ export type OperationDefinition = {
   summary: string;
   description?: string;
   tags: string[];
-  auth: boolean;
+  auth: boolean | "mcpAccessToken";
   parameters?: Parameter[];
   requestBody?: {
     schema: ZodType;
@@ -102,11 +102,129 @@ export const OPERATIONS: Record<string, OperationDefinition> = {
   "ALL /api/auth/*": {
     summary: "Better Auth request handler",
     description:
-      "Pass-through for all Better Auth endpoints (OAuth callback, session, sign-out). Every HTTP method is handled.",
+      "Pass-through for all Better Auth endpoints (OAuth callback, session, sign-out, OAuth 2.1 MCP provider, JWKS). Every HTTP method is handled.",
     tags: ["auth"],
     auth: false,
     responses: {
       200: { description: "Response produced by the Better Auth handler" },
+    },
+  },
+  "GET /.well-known/oauth-protected-resource": {
+    summary: "OAuth 2.0 Protected Resource Metadata (RFC 9728)",
+    description:
+      "Serves RFC 9728 protected resource metadata for MCP OAuth discovery (GET/HEAD).",
+    tags: ["mcp"],
+    auth: false,
+    responses: {
+      200: { description: "Protected resource metadata JSON" },
+    },
+  },
+  "GET /.well-known/oauth-protected-resource/mcp": {
+    summary: "OAuth 2.0 Protected Resource Metadata for path-scoped resources",
+    description:
+      "Serves RFC 9728 protected resource metadata for resource paths such as `/mcp` (GET/HEAD).",
+    tags: ["mcp"],
+    auth: false,
+    responses: {
+      200: { description: "Protected resource metadata JSON" },
+    },
+  },
+  "GET /.well-known/oauth-authorization-server/api/auth": {
+    summary: "OAuth 2.0 Authorization Server Metadata (path-scoped)",
+    description:
+      "Serves path-scoped RFC 8414 authorization server discovery metadata (GET/HEAD).",
+    tags: ["mcp"],
+    auth: false,
+    responses: {
+      200: { description: "Authorization server metadata JSON" },
+    },
+  },
+  "GET /api/auth/.well-known/openid-configuration": {
+    summary: "OpenID Connect Discovery Metadata",
+    description: "Serves OpenID Connect provider configuration metadata (GET/HEAD).",
+    tags: ["mcp"],
+    auth: false,
+    responses: {
+      200: { description: "OpenID configuration JSON" },
+    },
+  },
+  "GET /oauth/login": {
+    summary: "Same-origin Google sign-in page for MCP OAuth 2.1",
+    description:
+      "Renders a browser sign-in page that redirects through `/api/auth/redirect/google` and resumes `/api/auth/oauth2/authorize`.",
+    tags: ["mcp"],
+    auth: false,
+    responses: {
+      200: {
+        description: "HTML login page",
+        content: { "text/html": { schema: { type: "string" } } },
+      },
+    },
+  },
+  "GET /oauth/consent": {
+    summary: "Same-origin consent page for MCP OAuth 2.1",
+    description:
+      "Renders the OAuth 2.1 consent UI where users approve or deny requested MCP scopes.",
+    tags: ["mcp"],
+    auth: false,
+    responses: {
+      200: {
+        description: "HTML consent page",
+        content: { "text/html": { schema: { type: "string" } } },
+      },
+    },
+  },
+  "GET /api/auth/jwks": {
+    summary: "OAuth public signing keys",
+    tags: ["mcp"],
+    auth: false,
+    responses: { 200: { description: "JSON Web Key Set" } },
+  },
+  "ALL /api/auth/oauth2/*": {
+    summary: "Better Auth OAuth 2.1 provider",
+    description: "Handles registration, authorization, consent and token exchange across HTTP methods.",
+    tags: ["mcp"],
+    auth: false,
+    responses: { 200: { description: "OAuth provider response" } },
+  },
+  "POST /mcp": {
+    summary: "Model Context Protocol (MCP) v2 Streamable HTTP endpoint",
+    description:
+      "Authenticated MCP v2 endpoint protected by Better Auth OAuth 2.1 (`@better-auth/mcp`) and served via `@modelcontextprotocol/server`. Supports modern 2026-07-28 per-request MCP traffic and 2025-era stateless Streamable HTTP.",
+    tags: ["mcp"],
+    auth: "mcpAccessToken",
+    requestBody: {
+      schema: z.object({
+        jsonrpc: z.literal("2.0"),
+        id: z.union([z.string(), z.number().int()]).optional(),
+        method: z.string(),
+        params: z.looseObject({}).optional(),
+      }),
+    },
+    responses: {
+      200: {
+        description: "JSON-RPC 2.0 response or SSE stream",
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: ["jsonrpc", "id"],
+              properties: {
+                jsonrpc: { type: "string", enum: ["2.0"] },
+                id: { oneOf: [{ type: "string" }, { type: "number" }] },
+                result: { type: "object", additionalProperties: true },
+                error: { type: "object", additionalProperties: true },
+              },
+            },
+          },
+          "text/event-stream": { schema: { type: "string" } },
+        },
+      },
+      202: { description: "Notification accepted" },
+      401: {
+        description:
+          "Unauthenticated; includes RFC 9728 `WWW-Authenticate` header for OAuth discovery",
+      },
     },
   },
 

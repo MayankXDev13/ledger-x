@@ -9,6 +9,8 @@ servers:
   - url: https://api.ledgex.mayankxdev.shop
     description: Production API
 tags:
+  - name: mcp
+    description: MCP tools and OAuth discovery
   - name: auth
     description: Authentication and session endpoints
   - name: customers
@@ -36,6 +38,33 @@ tags:
   - name: audit-logs
     description: Audit trail
 paths:
+  /.well-known/oauth-authorization-server/api/auth:
+    get:
+      summary: OAuth 2.0 Authorization Server Metadata (path-scoped)
+      tags:
+        - mcp
+      description: Serves path-scoped RFC 8414 authorization server discovery metadata (GET/HEAD).
+      responses:
+        "200":
+          description: Authorization server metadata JSON
+  /.well-known/oauth-protected-resource:
+    get:
+      summary: OAuth 2.0 Protected Resource Metadata (RFC 9728)
+      tags:
+        - mcp
+      description: Serves RFC 9728 protected resource metadata for MCP OAuth discovery (GET/HEAD).
+      responses:
+        "200":
+          description: Protected resource metadata JSON
+  /.well-known/oauth-protected-resource/mcp:
+    get:
+      summary: OAuth 2.0 Protected Resource Metadata for path-scoped resources
+      tags:
+        - mcp
+      description: Serves RFC 9728 protected resource metadata for resource paths such as `/mcp` (GET/HEAD).
+      responses:
+        "200":
+          description: Protected resource metadata JSON
   /account:
     delete:
       summary: Delete the account and its data
@@ -108,10 +137,36 @@ paths:
       summary: Better Auth request handler
       tags:
         - auth
-      description: Pass-through for all Better Auth endpoints (OAuth callback, session, sign-out). Every HTTP method is handled.
+      description: Pass-through for all Better Auth endpoints (OAuth callback, session, sign-out, OAuth 2.1 MCP provider, JWKS). Every HTTP method is handled.
       responses:
         "200":
           description: Response produced by the Better Auth handler
+  /api/auth/.well-known/openid-configuration:
+    get:
+      summary: OpenID Connect Discovery Metadata
+      tags:
+        - mcp
+      description: Serves OpenID Connect provider configuration metadata (GET/HEAD).
+      responses:
+        "200":
+          description: OpenID configuration JSON
+  /api/auth/jwks:
+    get:
+      summary: OAuth public signing keys
+      tags:
+        - mcp
+      responses:
+        "200":
+          description: JSON Web Key Set
+  /api/auth/oauth2/*:
+    get:
+      summary: Better Auth OAuth 2.1 provider
+      tags:
+        - mcp
+      description: Handles registration, authorization, consent and token exchange across HTTP methods.
+      responses:
+        "200":
+          description: OAuth provider response
   /api/auth/redirect/google:
     get:
       summary: Start a direct-navigation Google sign-in
@@ -716,6 +771,98 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FeatureFlagsResponse"
+  /mcp:
+    post:
+      summary: Model Context Protocol (MCP) v2 Streamable HTTP endpoint
+      tags:
+        - mcp
+      description: Authenticated MCP v2 endpoint protected by Better Auth OAuth 2.1 (`@better-auth/mcp`) and served via `@modelcontextprotocol/server`. Supports modern 2026-07-28 per-request MCP traffic and 2025-era stateless Streamable HTTP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                jsonrpc:
+                  type: string
+                  enum:
+                    - "2.0"
+                id:
+                  anyOf:
+                    - type: string
+                    - type: integer
+                      minimum: -9007199254740991
+                      maximum: 9007199254740991
+                method:
+                  type: string
+                params:
+                  type: object
+                  properties: {}
+                  additionalProperties: {}
+              required:
+                - jsonrpc
+                - method
+      security:
+        - mcpAccessToken: []
+      responses:
+        "200":
+          description: JSON-RPC 2.0 response or SSE stream
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - jsonrpc
+                  - id
+                properties:
+                  jsonrpc:
+                    type: string
+                    enum:
+                      - "2.0"
+                  id:
+                    oneOf:
+                      - type: string
+                      - type: number
+                  result:
+                    type: object
+                    additionalProperties: true
+                  error:
+                    type: object
+                    additionalProperties: true
+            text/event-stream:
+              schema:
+                type: string
+        "202":
+          description: Notification accepted
+        "401":
+          description: Unauthenticated; includes RFC 9728 `WWW-Authenticate` header for OAuth discovery
+  /oauth/consent:
+    get:
+      summary: Same-origin consent page for MCP OAuth 2.1
+      tags:
+        - mcp
+      description: Renders the OAuth 2.1 consent UI where users approve or deny requested MCP scopes.
+      responses:
+        "200":
+          description: HTML consent page
+          content:
+            text/html:
+              schema:
+                type: string
+  /oauth/login:
+    get:
+      summary: Same-origin Google sign-in page for MCP OAuth 2.1
+      tags:
+        - mcp
+      description: Renders a browser sign-in page that redirects through `/api/auth/redirect/google` and resumes `/api/auth/oauth2/authorize`.
+      responses:
+        "200":
+          description: HTML login page
+          content:
+            text/html:
+              schema:
+                type: string
   /sample-data:
     post:
       summary: Seed sample customers and transactions
@@ -1192,6 +1339,11 @@ paths:
                 $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
+    mcpAccessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: OAuth access token for /mcp with ledger:read or ledger:write scope.
     bearerAuth:
       type: http
       scheme: bearer

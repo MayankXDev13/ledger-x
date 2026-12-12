@@ -14,7 +14,9 @@ import settingsApp from "./routes/settings";
 import collectionApp from "./routes/collection";
 import featureFlagsApp from "./routes/feature-flags";
 import sampleDataApp from "./routes/sample-data";
-import { getAuth } from "./lib/better-auth";
+import mcpApp from "./routes/mcp";
+import oauthUiApp from "./routes/oauth-ui";
+import { authBaseURL, createAuth, getAuth } from "./lib/better-auth";
 import {
   resolveErrorCallbackURL,
   trustedOrigins,
@@ -28,6 +30,7 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
   const deps: AppDependencies = {
     verifyToken: overrides.verifyToken ?? defaultVerifyToken,
     withDb: overrides.withDb ?? defaultWithDb,
+    authenticateMcp: overrides.authenticateMcp,
   };
 
   const app = new Hono<AppEnv>();
@@ -47,8 +50,20 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
         return allowed.includes(origin) ? origin : undefined;
       },
       allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-      allowHeaders: ["Content-Type", "Authorization"],
-      exposeHeaders: ["set-auth-token", "Content-Disposition"],
+      allowHeaders: [
+        "Content-Type",
+        "Authorization",
+        "MCP-Protocol-Version",
+        "Mcp-Session-Id",
+        "DPoP",
+      ],
+      exposeHeaders: [
+        "set-auth-token",
+        "Content-Disposition",
+        "WWW-Authenticate",
+        "MCP-Protocol-Version",
+        "Mcp-Session-Id",
+      ],
       credentials: true,
     }),
   );
@@ -156,6 +171,17 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
     }
   });
 
+  // Better Auth's issuer is /api/auth. Mount discovery at its issuer-specific
+  // paths and serve the protected resource metadata at the MCP resource path.
+  const handleMcpAuth: MiddlewareHandler<AppEnv> = (ctx) =>
+    deps.withDb(ctx, (db) => createAuth(ctx.env, db, "mcp").handler(ctx.req.raw));
+  app.get("/.well-known/oauth-protected-resource", handleMcpAuth);
+  app.get("/.well-known/oauth-protected-resource/mcp", handleMcpAuth);
+  app.get("/.well-known/oauth-authorization-server/api/auth", handleMcpAuth);
+  app.get("/api/auth/.well-known/openid-configuration", handleMcpAuth);
+  app.get("/api/auth/jwks", handleMcpAuth);
+  app.all("/api/auth/oauth2/*", handleMcpAuth);
+
   // Better Auth (Google-only OAuth) request handler. Per-request instance:
   // Workers secrets and the Hyperdrive connection only exist on `ctx.env`.
   app.all("/api/auth/*", async (ctx) => {
@@ -176,7 +202,13 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
       ) {
         const token = res.headers.get("set-auth-token");
         const location = res.headers.get("location");
-        if (token && location) {
+        // Skip fragment token handoff when resuming a same-origin OAuth 2.1
+        // authorize flow (the session cookie is already same-site on server-v2).
+        const target = location ? new URL(location, ctx.req.url) : null;
+        const isOAuthResume =
+          target?.origin === new URL(authBaseURL(ctx.env)).origin &&
+          target.pathname === "/api/auth/oauth2/authorize";
+        if (token && location && !isOAuthResume) {
           const sep = location.includes("#") ? "&" : "#";
           const newHeaders = new Headers(res.headers);
           newHeaders.set("Cache-Control", "no-store");
@@ -197,6 +229,9 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
       await release();
     }
   });
+
+  app.route("/oauth", oauthUiApp);
+  app.route("/mcp", mcpApp);
   app.route("/customers", customersApp);
   app.route("/transactions", transactionsApp);
   app.route("/dashboard", dashboardApp);
