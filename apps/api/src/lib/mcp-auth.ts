@@ -1,6 +1,6 @@
 import { requireMcpAuth } from "@better-auth/mcp";
 import type { McpAuthenticator } from "../types/hono";
-import { getAuth, mcpResourceURL } from "./better-auth";
+import { createAuth, mcpResourceURL } from "./better-auth";
 
 function extractBearerToken(request: Request): string {
   const header = request.headers.get("Authorization");
@@ -20,10 +20,8 @@ function extractBearerToken(request: Request): string {
  */
 export const authenticateMcp: McpAuthenticator = async (ctx, handler) => {
   const resource = mcpResourceURL(ctx.env);
-  const { auth, connect, release } = getAuth(ctx.env);
-
-  try {
-    await connect();
+  return ctx.get("deps").withDb(ctx, async (db) => {
+    const auth = createAuth(ctx.env, db, "mcp");
     const protectedHandler = requireMcpAuth(
       auth,
       async (request, claims) => {
@@ -67,8 +65,6 @@ export const authenticateMcp: McpAuthenticator = async (ctx, handler) => {
       { resource },
     );
 
-    return await protectedHandler(ctx.req.raw);
-  } finally {
-    await release();
-  }
+    return protectedHandler(ctx.req.raw);
+  });
 };

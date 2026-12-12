@@ -171,6 +171,7 @@ function htmlSecurityHeaders(): Record<string, string> {
     "Content-Type": "text/html; charset=utf-8",
     "Cache-Control": "no-store",
     "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
     "Content-Security-Policy":
       "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'",
   };
@@ -183,7 +184,15 @@ function htmlSecurityHeaders(): Record<string, string> {
  */
 oauthUiApp.get("/login", (ctx) => {
   const url = new URL(ctx.req.url);
-  const rawQuery = url.search.startsWith("?") ? url.search.slice(1) : "";
+  // Google completes the requested login. Replaying a forced login or max_age=0
+  // on the callback would send the user back here indefinitely.
+  const prompts = (url.searchParams.get("prompt") ?? "")
+    .split(/\s+/)
+    .filter((part) => part && part !== "login" && part !== "create");
+  if (prompts.length) url.searchParams.set("prompt", prompts.join(" "));
+  else url.searchParams.delete("prompt");
+  url.searchParams.delete("max_age");
+  const rawQuery = url.searchParams.toString();
   const clientId = url.searchParams.get("client_id") ?? "MCP client";
   const baseURL = authBaseURL(ctx.env);
   const resumeURL = `${baseURL}/api/auth/oauth2/authorize${rawQuery ? `?${rawQuery}` : ""}`;

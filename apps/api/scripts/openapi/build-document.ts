@@ -52,7 +52,8 @@ function renderOperation(definition: OperationDefinition): JsonSchema {
   }
 
   if (definition.auth) {
-    operation.security = [{ bearerAuth: [] }];
+    const scheme = definition.auth === true ? "bearerAuth" : definition.auth;
+    operation.security = [{ [scheme]: [] }];
   }
 
   operation.responses = definition.responses;
@@ -142,6 +143,7 @@ export function buildDocument(
       },
     ],
     tags: [
+      { name: "mcp", description: "MCP tools and OAuth discovery" },
       { name: "auth", description: "Authentication and session endpoints" },
       { name: "customers", description: "Customer records" },
       { name: "transactions", description: "Credits and payments" },
@@ -159,6 +161,12 @@ export function buildDocument(
     paths: sortedPaths,
     components: {
       securitySchemes: {
+        mcpAccessToken: {
+          type: "http",
+          scheme: "bearer",
+          bearerFormat: "JWT",
+          description: "OAuth access token for /mcp with ledger:read or ledger:write scope.",
+        },
         bearerAuth: {
           type: "http",
           scheme: "bearer",

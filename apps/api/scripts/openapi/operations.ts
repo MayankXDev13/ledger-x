@@ -1,4 +1,4 @@
-import type { ZodType } from "zod";
+import { z, type ZodType } from "zod";
 import * as validators from "../../src/validators";
 import {
   errorResponses,
@@ -14,7 +14,7 @@ export type OperationDefinition = {
   summary: string;
   description?: string;
   tags: string[];
-  auth: boolean;
+  auth: boolean | "mcpAccessToken";
   parameters?: Parameter[];
   requestBody?: {
     schema: ZodType;
@@ -109,7 +109,7 @@ export const OPERATIONS: Record<string, OperationDefinition> = {
       200: { description: "Response produced by the Better Auth handler" },
     },
   },
-  "ALL /.well-known/oauth-protected-resource": {
+  "GET /.well-known/oauth-protected-resource": {
     summary: "OAuth 2.0 Protected Resource Metadata (RFC 9728)",
     description:
       "Serves RFC 9728 protected resource metadata for MCP OAuth discovery (GET/HEAD).",
@@ -119,7 +119,7 @@ export const OPERATIONS: Record<string, OperationDefinition> = {
       200: { description: "Protected resource metadata JSON" },
     },
   },
-  "ALL /.well-known/oauth-protected-resource/*": {
+  "GET /.well-known/oauth-protected-resource/mcp": {
     summary: "OAuth 2.0 Protected Resource Metadata for path-scoped resources",
     description:
       "Serves RFC 9728 protected resource metadata for resource paths such as `/mcp` (GET/HEAD).",
@@ -129,17 +129,7 @@ export const OPERATIONS: Record<string, OperationDefinition> = {
       200: { description: "Protected resource metadata JSON" },
     },
   },
-  "ALL /.well-known/oauth-authorization-server": {
-    summary: "OAuth 2.0 Authorization Server Metadata (RFC 8414)",
-    description:
-      "Serves RFC 8414 authorization server discovery metadata for MCP clients (GET/HEAD).",
-    tags: ["mcp"],
-    auth: false,
-    responses: {
-      200: { description: "Authorization server metadata JSON" },
-    },
-  },
-  "ALL /.well-known/oauth-authorization-server/*": {
+  "GET /.well-known/oauth-authorization-server/api/auth": {
     summary: "OAuth 2.0 Authorization Server Metadata (path-scoped)",
     description:
       "Serves path-scoped RFC 8414 authorization server discovery metadata (GET/HEAD).",
@@ -149,7 +139,7 @@ export const OPERATIONS: Record<string, OperationDefinition> = {
       200: { description: "Authorization server metadata JSON" },
     },
   },
-  "ALL /.well-known/openid-configuration": {
+  "GET /api/auth/.well-known/openid-configuration": {
     summary: "OpenID Connect Discovery Metadata",
     description: "Serves OpenID Connect provider configuration metadata (GET/HEAD).",
     tags: ["mcp"],
@@ -184,14 +174,53 @@ export const OPERATIONS: Record<string, OperationDefinition> = {
       },
     },
   },
-  "ALL /mcp": {
+  "GET /api/auth/jwks": {
+    summary: "OAuth public signing keys",
+    tags: ["mcp"],
+    auth: false,
+    responses: { 200: { description: "JSON Web Key Set" } },
+  },
+  "ALL /api/auth/oauth2/*": {
+    summary: "Better Auth OAuth 2.1 provider",
+    description: "Handles registration, authorization, consent and token exchange across HTTP methods.",
+    tags: ["mcp"],
+    auth: false,
+    responses: { 200: { description: "OAuth provider response" } },
+  },
+  "POST /mcp": {
     summary: "Model Context Protocol (MCP) v2 Streamable HTTP endpoint",
     description:
       "Authenticated MCP v2 endpoint protected by Better Auth OAuth 2.1 (`@better-auth/mcp`) and served via `@modelcontextprotocol/server`. Supports modern 2026-07-28 per-request MCP traffic and 2025-era stateless Streamable HTTP.",
     tags: ["mcp"],
-    auth: true,
+    auth: "mcpAccessToken",
+    requestBody: {
+      schema: z.object({
+        jsonrpc: z.literal("2.0"),
+        id: z.union([z.string(), z.number().int()]).optional(),
+        method: z.string(),
+        params: z.looseObject({}).optional(),
+      }),
+    },
     responses: {
-      200: { description: "JSON-RPC 2.0 response or SSE stream" },
+      200: {
+        description: "JSON-RPC 2.0 response or SSE stream",
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: ["jsonrpc", "id"],
+              properties: {
+                jsonrpc: { type: "string", enum: ["2.0"] },
+                id: { oneOf: [{ type: "string" }, { type: "number" }] },
+                result: { type: "object", additionalProperties: true },
+                error: { type: "object", additionalProperties: true },
+              },
+            },
+          },
+          "text/event-stream": { schema: { type: "string" } },
+        },
+      },
+      202: { description: "Notification accepted" },
       401: {
         description:
           "Unauthenticated; includes RFC 9728 `WWW-Authenticate` header for OAuth discovery",

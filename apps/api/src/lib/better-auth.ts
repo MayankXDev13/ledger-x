@@ -5,6 +5,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { bearer, jwt } from "better-auth/plugins";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Client as PgClient } from "pg";
+import type { Db } from "../db";
 import * as schema from "../db/schema";
 import { auditLogs } from "../db/schema";
 import type { Bindings } from "../types/hono";
@@ -38,6 +39,20 @@ export function mcpResourceURL(env: Bindings): string {
  * user keeps their data. `emailAndPassword` is disabled entirely.
  */
 export function getAuth(env: Bindings) {
+  const client = new PgClient({
+    connectionString: env.HYPERDRIVE?.connectionString,
+  });
+  const auth = createAuth(env, drizzle(client, { schema }), "session");
+  return {
+    auth,
+    release: () => client.end().catch(() => undefined),
+    connect: () => client.connect(),
+  };
+}
+
+// Only OAuth and MCP requests need provider tables and resource seeding.
+// Existing session lookups and Google sign-in keep their original plugins.
+export function createAuth(env: Bindings, db: Db, mode: "session" | "mcp") {
   const missing = [
     ["GOOGLE_CLIENT_ID", env.GOOGLE_CLIENT_ID],
     ["GOOGLE_CLIENT_SECRET", env.GOOGLE_CLIENT_SECRET],
@@ -52,19 +67,6 @@ export function getAuth(env: Bindings) {
         `Set them as Worker secrets/vars (see docs/auth-migration.md).`,
     );
   }
-
-  const client = new PgClient({
-    connectionString: env.HYPERDRIVE.connectionString,
-  });
-  let connected = false;
-  const originalQuery = client.query.bind(client);
-  client.query = ((...args: Parameters<typeof client.query>) => {
-    if (!connected) {
-      return Promise.reject(new Error("Database client is not connected"));
-    }
-    return originalQuery(...args);
-  }) as typeof client.query;
-  const db = drizzle(client, { schema });
 
   // Audit writes must never break authentication.
   async function audit(entry: {
@@ -88,7 +90,7 @@ export function getAuth(env: Bindings) {
   const baseURL = authBaseURL(env);
   const mcpResource = mcpResourceURL(env);
 
-  const auth = betterAuth({
+  return betterAuth({
     baseURL,
     secret: env.BETTER_AUTH_SECRET,
     // Failed OAuth callbacks must land on a page we own, never Better Auth's
@@ -114,16 +116,21 @@ export function getAuth(env: Bindings) {
     plugins: [
       expo(),
       bearer(),
-      jwt(),
-      mcp({
-        loginPage: "/oauth/login",
-        consentPage: "/oauth/consent",
-        resource: mcpResource,
-        scopes: [...MCP_SCOPES],
-        allowDynamicClientRegistration: true,
-        allowUnauthenticatedClientRegistration: true,
-        resourceSeedScope: "process",
-      }),
+      ...(mode === "mcp"
+        ? [
+            jwt({ disableSettingJwtHeader: true }),
+            mcp({
+              loginPage: "/oauth/login",
+              consentPage: "/oauth/consent",
+              resource: mcpResource,
+              scopes: [...MCP_SCOPES],
+              allowDynamicClientRegistration: true,
+              clientRegistrationDefaultApplicationType: "infer",
+              allowUnauthenticatedClientRegistration: true,
+              resourceSeedScope: "process",
+            }),
+          ]
+        : []),
     ],
     databaseHooks: {
       user: {
@@ -163,18 +170,5 @@ export function getAuth(env: Bindings) {
     },
     trustedOrigins: trustedOrigins(env),
   });
-
-  return {
-    auth,
-    async release() {
-      connected = false;
-      await client.end().catch(() => undefined);
-    },
-    async connect() {
-      await client.connect();
-      connected = true;
-    },
-  };
 }
-
 export type AuthInstance = ReturnType<typeof getAuth>["auth"];

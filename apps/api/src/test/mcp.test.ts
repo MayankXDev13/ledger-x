@@ -16,6 +16,7 @@ const BOOK_ID = "22222222-2222-4222-8222-222222222222";
 const TX_ID = "33333333-3333-4333-8333-333333333333";
 
 function fakeAuthenticateMcp(
+  scopes = ["openid", "ledger:read", "ledger:write"],
   userId = testUser.id,
   validToken = "mcp-valid-token",
 ): McpAuthenticator {
@@ -48,7 +49,7 @@ function fakeAuthenticateMcp(
       userId,
       token,
       clientId: "test-mcp-client",
-      scopes: ["openid", "ledger:read", "ledger:write"],
+      scopes,
       expiresAt: Math.floor(Date.now() / 1000) + 3600,
     });
   };
@@ -73,13 +74,13 @@ function mcpPost(
   });
 }
 
-async function parseMcpResponse(res: Response): Promise<Record<string, unknown>> {
+async function parseMcpResponse(
+  res: Response,
+): Promise<Record<string, unknown>> {
   const contentType = res.headers.get("Content-Type") ?? "";
   const text = await res.text();
   if (contentType.includes("text/event-stream")) {
-    const dataLine = text
-      .split("\n")
-      .find((line) => line.startsWith("data: "));
+    const dataLine = text.split("\n").find((line) => line.startsWith("data: "));
     if (!dataLine) throw new Error(`No SSE data line in response: ${text}`);
     return JSON.parse(dataLine.slice("data: ".length)) as Record<
       string,
@@ -162,6 +163,87 @@ describe("MCP v2 authentication", () => {
 });
 
 describe("MCP v2 protocol and ledger tools", () => {
+  for (const { scopes, blocked, args, count } of [
+    {
+      scopes: ["ledger:read"],
+      blocked: "delete_customer",
+      args: { customerId: CUSTOMER_ID },
+      count: 8,
+    },
+    { scopes: ["ledger:write"], blocked: "list_customers", args: {}, count: 6 },
+    {
+      scopes: ["openid"],
+      blocked: "delete_transaction",
+      args: { transactionId: TX_ID },
+      count: 0,
+    },
+  ]) {
+    test(`${scopes} cannot invoke ${blocked} directly`, async () => {
+      let accessedDb = false;
+      const app = makeTestApp({
+        authenticateMcp: fakeAuthenticateMcp(scopes),
+        withDb: async () => {
+          accessedDb = true;
+          throw new Error("Unexpected database access");
+        },
+      });
+      if (count) {
+        const list = await parseMcpResponse(
+          await mcpPost(app, {
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/list",
+            params: {},
+          }),
+        );
+        const tools = (list.result as { tools: { name: string }[] }).tools;
+        expect(tools).toHaveLength(count);
+        expect(tools.map((t) => t.name)).not.toContain(blocked);
+      }
+      const call = await parseMcpResponse(
+        await mcpPost(app, {
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: { name: blocked, arguments: args },
+        }),
+      );
+      expect(call.error).toBeDefined();
+      expect(accessedDb).toBe(false);
+    });
+  }
+
+  test("a write-only replay returns only the record id and success", async () => {
+    const db = new FakeDb();
+    db.queueSelect({
+      id: CUSTOMER_ID,
+      userId: testUser.id,
+      name: "Private",
+      phone: "9876543210",
+    });
+    const app = makeTestApp({
+      ...useFakeDb(db),
+      authenticateMcp: fakeAuthenticateMcp(["ledger:write"]),
+    });
+    const call = await parseMcpResponse(
+      await mcpPost(app, {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: {
+          name: "create_customer",
+          arguments: { id: CUSTOMER_ID, name: "Replay", phone: "123" },
+        },
+      }),
+    );
+    const result = call.result as { content: Array<{ text: string }> };
+    expect(JSON.parse(result.content[0].text)).toEqual({
+      id: CUSTOMER_ID,
+      success: true,
+    });
+    expect(db.insertCalls).toBe(0);
+  });
+
   test("initialize and tools/list expose all 14 Ledger-X v2 tools", async () => {
     const db = new FakeDb();
     const app = makeTestApp({
@@ -199,21 +281,21 @@ describe("MCP v2 protocol and ledger tools", () => {
       listBody.result as { tools: Array<{ name: string }> }
     ).tools.map((t) => t.name);
 
-    expect(tools).toEqual([
-      "get_default_book",
-      "list_customers",
-      "get_customer",
+    expect(tools.sort()).toEqual([
       "create_customer",
-      "update_customer",
-      "delete_customer",
-      "list_customer_transactions",
       "create_transaction",
-      "update_transaction",
+      "delete_customer",
       "delete_transaction",
-      "get_dashboard_metrics",
-      "get_dashboard_analytics",
-      "get_customer_statement",
       "get_collection_list",
+      "get_customer",
+      "get_customer_statement",
+      "get_dashboard_analytics",
+      "get_dashboard_metrics",
+      "get_default_book",
+      "list_customer_transactions",
+      "list_customers",
+      "update_customer",
+      "update_transaction",
     ]);
   });
 
@@ -450,7 +532,7 @@ describe("OAuth 2.1 MCP login & consent UI", () => {
     const app = makeTestApp();
     const res = await requestApp(
       app,
-      "/oauth/login?client_id=claude-desktop&scope=openid%20ledger:read&sig=abc",
+      "/oauth/login?client_id=claude-desktop&scope=openid%20ledger:read&prompt=login%20consent&max_age=0&sig=abc",
       {},
       { BETTER_AUTH_URL: "https://server-v2.mayankxdev13.workers.dev" },
     );
@@ -463,7 +545,7 @@ describe("OAuth 2.1 MCP login & consent UI", () => {
     expect(html).toContain("/api/auth/redirect/google?callbackURL=");
     expect(html).toContain(
       encodeURIComponent(
-        "https://server-v2.mayankxdev13.workers.dev/api/auth/oauth2/authorize?client_id=claude-desktop&scope=openid%20ledger:read&sig=abc",
+        "https://server-v2.mayankxdev13.workers.dev/api/auth/oauth2/authorize?client_id=claude-desktop&scope=openid+ledger%3Aread&prompt=consent&sig=abc",
       ),
     );
   });

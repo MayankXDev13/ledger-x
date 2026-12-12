@@ -16,7 +16,7 @@ import featureFlagsApp from "./routes/feature-flags";
 import sampleDataApp from "./routes/sample-data";
 import mcpApp from "./routes/mcp";
 import oauthUiApp from "./routes/oauth-ui";
-import { getAuth } from "./lib/better-auth";
+import { authBaseURL, createAuth, getAuth } from "./lib/better-auth";
 import {
   resolveErrorCallbackURL,
   trustedOrigins,
@@ -171,6 +171,17 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
     }
   });
 
+  // Better Auth's issuer is /api/auth. Mount discovery at its issuer-specific
+  // paths and serve the protected resource metadata at the MCP resource path.
+  const handleMcpAuth: MiddlewareHandler<AppEnv> = (ctx) =>
+    deps.withDb(ctx, (db) => createAuth(ctx.env, db, "mcp").handler(ctx.req.raw));
+  app.get("/.well-known/oauth-protected-resource", handleMcpAuth);
+  app.get("/.well-known/oauth-protected-resource/mcp", handleMcpAuth);
+  app.get("/.well-known/oauth-authorization-server/api/auth", handleMcpAuth);
+  app.get("/api/auth/.well-known/openid-configuration", handleMcpAuth);
+  app.get("/api/auth/jwks", handleMcpAuth);
+  app.all("/api/auth/oauth2/*", handleMcpAuth);
+
   // Better Auth (Google-only OAuth) request handler. Per-request instance:
   // Workers secrets and the Hyperdrive connection only exist on `ctx.env`.
   app.all("/api/auth/*", async (ctx) => {
@@ -193,8 +204,10 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
         const location = res.headers.get("location");
         // Skip fragment token handoff when resuming a same-origin OAuth 2.1
         // authorize flow (the session cookie is already same-site on server-v2).
+        const target = location ? new URL(location, ctx.req.url) : null;
         const isOAuthResume =
-          location?.includes("/api/auth/oauth2/authorize") ?? false;
+          target?.origin === new URL(authBaseURL(ctx.env)).origin &&
+          target.pathname === "/api/auth/oauth2/authorize";
         if (token && location && !isOAuthResume) {
           const sep = location.includes("#") ? "&" : "#";
           const newHeaders = new Headers(res.headers);
@@ -216,27 +229,6 @@ export function createApp(overrides: Partial<AppDependencies> = {}) {
       await release();
     }
   });
-
-  // RFC 9728 Protected Resource Metadata + RFC 8414 Authorization Server
-  // Metadata + OIDC Discovery endpoints served by Better Auth's MCP plugin.
-  const handleWellKnown: MiddlewareHandler<AppEnv> = async (ctx) => {
-    const { auth, connect, release } = getAuth(ctx.env);
-    try {
-      await connect();
-      return await auth.handler(ctx.req.raw);
-    } finally {
-      await release();
-    }
-  };
-  for (const path of [
-    "/.well-known/oauth-protected-resource",
-    "/.well-known/oauth-protected-resource/*",
-    "/.well-known/oauth-authorization-server",
-    "/.well-known/oauth-authorization-server/*",
-    "/.well-known/openid-configuration",
-  ]) {
-    app.all(path, handleWellKnown);
-  }
 
   app.route("/oauth", oauthUiApp);
   app.route("/mcp", mcpApp);

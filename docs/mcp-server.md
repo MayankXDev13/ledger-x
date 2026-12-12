@@ -13,8 +13,8 @@ Ledger-X exposes an authenticated **Model Context Protocol (MCP) v2** server dir
 | --- | --- |
 | `POST /mcp` | Streamable HTTP MCP v2 endpoint (requires OAuth 2.1 Bearer access token bound to `resource`) |
 | `GET /.well-known/oauth-protected-resource/mcp` | RFC 9728 Protected Resource Metadata |
-| `GET /.well-known/oauth-authorization-server` | RFC 8414 OAuth 2.1 Authorization Server Metadata |
-| `GET /.well-known/openid-configuration` | OpenID Connect Discovery |
+| `GET /.well-known/oauth-authorization-server/api/auth` | RFC 8414 OAuth 2.1 Authorization Server Metadata |
+| `GET /api/auth/.well-known/openid-configuration` | OpenID Connect Discovery |
 | `GET /oauth/login` | Same-origin Google OAuth sign-in page for MCP clients |
 | `GET /oauth/consent` | Same-origin OAuth 2.1 consent page for MCP clients |
 | `POST /api/auth/oauth2/register` | RFC 7591 Dynamic Client Registration |
@@ -24,7 +24,7 @@ Ledger-X exposes an authenticated **Model Context Protocol (MCP) v2** server dir
 
 ## Database Migration
 
-Before deploying or running locally with a live Postgres database, apply migration `0009_add-mcp-oauth-tables.sql` (adds `jwks`, `oauth_client`, `oauth_resource`, `oauth_client_resource`, `oauth_refresh_token`, `oauth_access_token`, `oauth_consent`, and `oauth_client_assertion`):
+The automatic Worker deployment skips database migrations. Existing session authentication runs independently of MCP. Before enabling MCP on a Postgres database, apply migration `0009_add-mcp-oauth-tables.sql` (adds `jwks`, `oauth_client`, `oauth_resource`, `oauth_client_resource`, `oauth_refresh_token`, `oauth_access_token`, `oauth_consent`, and `oauth_client_assertion`):
 
 ```bash
 cd apps/api
@@ -42,8 +42,10 @@ When the client connects without a token, `/mcp` returns `401 Unauthorized` with
 
 ## Available Tools
 
-### Read Tools
-- `get_default_book` — Return (or create) the user's default ledger book.
+Tool discovery and calls use the scopes granted during consent. A session token cannot authorize MCP requests. With only `ledger:write`, mutations return a success acknowledgement and ID without the stored record.
+
+### Read Tools (`ledger:read`)
+- `get_default_book` — Return the user's default ledger book, or null before first use.
 - `list_customers` — List active customers with outstanding balances and receivables age (optional `search`).
 - `get_customer` — Fetch a single customer by UUID with balance and age.
 - `list_customer_transactions` — Paginated customer transactions with running balances and totals.
@@ -52,7 +54,7 @@ When the client connects without a token, `/mcp` returns `401 Unauthorized` with
 - `get_customer_statement` — Customer account statement with opening/closing balances and chronological entries.
 - `get_collection_list` — Customers with positive receivables sorted by `amount` or `age` (respects the `collection` feature flag).
 
-### Write Tools
+### Write Tools (`ledger:write`)
 - `create_customer` — Create a customer in the default book (supports idempotent `id`).
 - `update_customer` — Update a customer's name and/or phone.
 - `delete_customer` — Soft-delete a customer and cascade soft-delete to their transactions.

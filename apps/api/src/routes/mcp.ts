@@ -15,12 +15,12 @@ const mcpApp = new Hono<AppEnv>();
  * 2026-07-28 per-request MCP traffic and 2025-era stateless Streamable HTTP
  * fallback from the same tool definitions.
  */
-mcpApp.all("/", async (ctx) => {
+mcpApp.post("/", async (ctx) => {
   const authenticate = ctx.get("deps").authenticateMcp ?? defaultAuthenticateMcp;
 
   return authenticate(ctx, async (request, auth) => {
     const handler = createMcpHandler(() =>
-      createLedgerMcpServer(ctx, auth.userId),
+      createLedgerMcpServer(ctx, auth.userId, auth.scopes),
     );
 
     const response = await handler.fetch(request, {

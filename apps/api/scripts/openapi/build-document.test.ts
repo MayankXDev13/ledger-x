@@ -126,6 +126,11 @@ describe("security declarations", () => {
     ]);
   });
 
+  test("MCP POST requires a resource access token", () => {
+    expect(paths["/mcp"].post.security).toEqual([{ mcpAccessToken: [] }]);
+    expect(paths["/mcp"].post.requestBody).toBeDefined();
+  });
+
   test("public operations do not require bearer auth", () => {
     expect(paths["/api/auth/redirect/google"].get.security).toBeUndefined();
     expect(paths["/api/auth/*"].get.security).toBeUndefined();
