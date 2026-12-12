@@ -134,10 +134,12 @@ export default function CustomerDetailsScreen() {
 
   /* -------------------- DATA -------------------- */
 
+  const { refetch: refetchTransactions } = transactionsQuery;
+  const { refetch: refetchCustomer } = customerQuery;
   const fetchData = useCallback(async () => {
     if (!id) return;
-    await Promise.all([customerQuery.refetch(), transactionsQuery.refetch()]);
-  }, [id, customerQuery.refetch, transactionsQuery.refetch]);
+    await Promise.all([refetchCustomer(), refetchTransactions()]);
+  }, [id, refetchCustomer, refetchTransactions]);
 
   useRefreshOnFocus(fetchData);
 
@@ -233,12 +235,14 @@ export default function CustomerDetailsScreen() {
     );
   }
 
-  if (error || !customer) {
+  const hasTotals = pendingCustomer ||
+    (Number.isFinite(latestPage?.totalCredit) && Number.isFinite(latestPage?.totalDebit));
+  if (error || !customer || !hasTotals) {
     return (
       <View style={styles.container}>
         <ErrorState
           title="Could not load customer"
-          message={error || "Customer not found."}
+          message={error || (customer ? "Balance needs sync. Reconnect and try again." : "Customer not found.")}
           onRetry={() => {
             void fetchData();
           }}
@@ -250,11 +254,7 @@ export default function CustomerDetailsScreen() {
   const renderEntry = ({ item }: { item: Transaction }) => {
     const isCredit = item.type === "credit";
     const isPendingSync = pendingEntryIds.has(item.id);
-    const amountStyle = isCredit
-      ? styles.credit
-      : item.paymentMethod
-        ? styles.payment
-        : styles.debit;
+    const amountStyle = isCredit ? styles.credit : styles.payment;
 
     return (
       <Pressable
@@ -270,7 +270,7 @@ export default function CustomerDetailsScreen() {
           setEditingTransaction(item);
         }}
         accessibilityRole="button"
-        accessibilityLabel={`${item.type} transaction of ${item.amount} rupees on ${new Date(item.createdAt).toLocaleDateString("en-IN")}${isPendingSync ? ", pending sync" : ""}`}
+        accessibilityLabel={`${item.type === "debit" ? "Payment" : "Credit"} of ${item.amount} rupees on ${new Date(item.createdAt).toLocaleDateString("en-IN")}${isPendingSync ? ", pending sync" : ""}`}
       >
         <View style={{ flex: 1, marginRight: 12 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -291,7 +291,7 @@ export default function CustomerDetailsScreen() {
             )}
           </View>
           <Text style={styles.entryDate}>
-            {new Date(item.createdAt).toLocaleDateString("en-IN", {
+            {isCredit ? "Credit given" : "Payment received"} · {new Date(item.createdAt).toLocaleDateString("en-IN", {
               day: "2-digit",
               month: "short",
               year: "numeric",
@@ -395,7 +395,7 @@ export default function CustomerDetailsScreen() {
 
           <View style={styles.balanceMeta}>
             <Text style={styles.meta}>Credit ₹{balance.totalCredit}</Text>
-            <Text style={styles.meta}>Debit ₹{balance.totalDebit}</Text>
+            <Text style={styles.meta}>Paid ₹{balance.totalDebit}</Text>
           </View>
         </View>
       </View>
@@ -481,7 +481,7 @@ export default function CustomerDetailsScreen() {
                 onPress={() => setTypeFilter(mode)}
                 style={[styles.filterChip, active && styles.filterChipActive]}
                 accessibilityRole="button"
-                accessibilityLabel={`Filter by ${mode}`}
+                accessibilityLabel={`Filter by ${mode === "debit" ? "payment" : mode}`}
               >
                 <Text
                   style={[
@@ -821,7 +821,6 @@ const styles = StyleSheet.create({
   },
 
   credit: { color: colors.ink, fontWeight: "600" },
-  debit: { color: colors.inkMuted, fontWeight: "600" },
   payment: { color: colors.positive, fontWeight: "600" },
 
   methodBadge: {

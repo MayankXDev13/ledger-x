@@ -6,10 +6,9 @@ import type { PaymentMethod } from "./api";
  *
  * - `credit` — credit given: money the shopkeeper lent. Neutral, never green.
  * - `paid`   — a payment received. Emerald, and only emerald.
- * - `debit`  — a debit that is not a recorded payment (an unrelated charge).
  * - `overdue`— money owed for longer than the overdue threshold.
  */
-export type MoneyTone = "credit" | "paid" | "debit" | "overdue";
+export type MoneyTone = "credit" | "paid" | "overdue";
 
 export interface MoneyPresentation {
   /** Semantic tone used to pick the colour token. */
@@ -38,16 +37,9 @@ interface MoneyInput {
  * meaning of "money arrived" cannot drift between screens.
  */
 export function moneyPresentation(entry: MoneyInput): MoneyPresentation {
-  if (entry.type === "credit") {
-    return { tone: "credit", sign: "+", label: "Credit given" };
-  }
-  if (isPaymentEntry({ type: entry.type, paymentMethod: entry.paymentMethod })) {
-    return { tone: "paid", sign: "−", label: "Payment received" };
-  }
-  if (entry.ageDays !== undefined && entry.ageDays > OVERDUE_AFTER_DAYS) {
-    return { tone: "overdue", sign: "−", label: "Overdue" };
-  }
-  return { tone: "debit", sign: "−", label: "Debit" };
+  return isPaymentEntry(entry)
+    ? { tone: "paid", sign: "−", label: "Payment received" }
+    : { tone: "credit", sign: "+", label: "Credit given" };
 }
 
 /**

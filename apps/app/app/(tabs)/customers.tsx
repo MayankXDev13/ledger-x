@@ -23,7 +23,7 @@ import { colors } from "@/lib/theme";
 import { pressFeedbackStyle } from "@/lib/press-feedback";
 import { ErrorState } from "@/components/ErrorState";
 
-type Balance = { outstanding: number; ageDays: number | null };
+import { projectBalances } from "@/lib/balance-projection";
 
 export default function CustomersScreen() {
   const insets = useSafeAreaInsets();
@@ -44,26 +44,12 @@ export default function CustomersScreen() {
   const customersQuery = useCustomers(Boolean(session));
   const balancesQuery = useCustomerBalances(Boolean(session));
 
-  const customers = customersQuery.data ?? [];
-  const balances = useMemo<Record<string, Balance>>(() => {
-    const base: Record<string, Balance> = { ...(balancesQuery.data ?? {}) };
-    for (const entry of queuedEntries) {
-      if (!entry.pending) continue;
-      const current = base[entry.customerId] ?? { outstanding: 0, ageDays: null };
-      const delta = entry.type === "credit" ? entry.amount : -entry.amount;
-      const nextOutstanding = current.outstanding + delta;
-      base[entry.customerId] = {
-        outstanding: nextOutstanding,
-        ageDays:
-          nextOutstanding <= 0
-            ? null
-            : current.ageDays === null
-              ? 0
-              : current.ageDays,
-      };
-    }
-    return base;
-  }, [balancesQuery.data, queuedEntries]);
+  const customers = useMemo(() => customersQuery.data ?? [], [customersQuery.data]);
+  const { balances } = useMemo(
+    () => projectBalances(balancesQuery.data, pendingCustomers, queuedEntries),
+    [balancesQuery.data, pendingCustomers, queuedEntries],
+  );
+  const missing = balancesQuery.isLoading ? "Loading balance…" : "Balance needs sync";
   const loading = customersQuery.isLoading;
   const error = customersQuery.error
     ? customersQuery.error instanceof Error
@@ -71,9 +57,11 @@ export default function CustomersScreen() {
       : "Could not load your customers"
     : null;
 
+  const { refetch: refetchBalances } = balancesQuery;
+  const { refetch: refetchCustomers } = customersQuery;
   const fetchCustomers = useCallback(async () => {
-    await Promise.all([customersQuery.refetch(), balancesQuery.refetch()]);
-  }, [customersQuery.refetch, balancesQuery.refetch]);
+    await Promise.all([refetchCustomers(), refetchBalances()]);
+  }, [refetchCustomers, refetchBalances]);
 
   useRefreshOnFocus(
     useCallback(() => {
@@ -124,11 +112,11 @@ export default function CustomersScreen() {
           className="flex-row items-center gap-3 border-b border-line py-3.5 active:opacity-80"
           accessibilityRole="button"
           accessibilityLabel={`${item.name}, ${item.phone}${
-            isReceivable
-              ? `, ${b.ageDays ?? 0} days unpaid`
+            !b ? `, ${missing}` : isReceivable
+              ? `, ${outstanding} rupees due`
               : isPayable
                 ? `, advance payable ${Math.abs(outstanding)}`
-                : ""
+                : ", settled"
           }`}
         >
           <CustomerAvatar name={item.name} size={40} />
@@ -172,7 +160,7 @@ export default function CustomersScreen() {
               </Text>
             </View>
           ) : (
-            <Text className="font-mukta text-[12px] text-ink-muted">Settled</Text>
+            <Text className="font-mukta text-[12px] text-ink-muted">{b ? "Settled" : missing}</Text>
           )}
           <Ionicons name="chevron-forward" size={17} color={colors.inkMuted} />
         </Pressable>
@@ -216,6 +204,11 @@ export default function CustomersScreen() {
       </View>
 
       <View className="px-5">
+        {(balancesQuery.isError || (!balancesQuery.isLoading && customers.some(c => !balances[c.id]))) && (
+          <Pressable accessibilityRole="button" onPress={fetchCustomers} className="min-h-[44px] justify-center">
+            <Text className="text-ink">{balancesQuery.data ? "Balances may be outdated" : "Balances unavailable"} · Retry</Text>
+          </Pressable>
+        )}
         <OfflinePendingBar
           outstanding={outstanding}
           syncing={syncing}

@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   CheckCircle2,
-  HandCoins,
   Sparkles,
   UserPlus,
   Wallet,
@@ -44,26 +43,20 @@ export function OnboardingFlow() {
   const { data: settings } = useSettings();
   const updateSettings = useUpdateSettings();
 
-  const [open, setOpen] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
   const [step, setStep] = useState(0);
-
-  useEffect(() => {
-    if (needsOnboarding(settings)) {
-      setOpen(true);
-    }
-  }, [settings]);
 
   const finish = () => {
     updateSettings.mutate(
       { onboardingCompleted: true },
-      { onSettled: () => setOpen(false) },
+      { onSettled: () => setDismissed(true) },
     );
   };
 
   const skip = () => {
     updateSettings.mutate(
       { onboardingDismissed: true },
-      { onSettled: () => setOpen(false) },
+      { onSettled: () => setDismissed(true) },
     );
   };
 
@@ -73,13 +66,13 @@ export function OnboardingFlow() {
 
   return (
     <Dialog
-      open={open}
+      open={!dismissed && needsOnboarding(settings)}
       onOpenChange={(value) => {
         if (!value) skip();
       }}
     >
       <DialogContent className="sm:max-w-md border-border/60 bg-card">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2 pr-9 min-h-6">
           <div className="flex items-center gap-1.5">
             {steps.map((_, index) => (
               <span
@@ -113,7 +106,7 @@ export function OnboardingFlow() {
         </div>
 
 
-        <div className="flex items-center justify-between gap-2 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
           <Button
             variant="ghost"
             size="sm"
@@ -162,7 +155,7 @@ export function OnboardingFlow() {
         {isLast && (
           <p className="text-center text-xs text-muted-foreground">
             You can change UPI settings any time in{" "}
-            <Link href="/settings" className="text-primary underline underline-offset-2">
+            <Link href="/settings" className="text-brand-text underline underline-offset-2">
               Settings
             </Link>
             .

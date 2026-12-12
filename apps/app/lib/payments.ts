@@ -13,14 +13,10 @@ export function paymentMethodLabel(
   return method ? paymentMethodLabels[method] : null;
 }
 
-/**
- * A debit entry with a payment method is a recorded payment against the
- * customer's balance, not an unrelated charge. It gets a distinct
- * presentation in history views.
- */
+/** The payment method is optional. All debits reduce what the customer owes. */
 export function isPaymentEntry(transaction: {
   type: "credit" | "debit";
   paymentMethod?: PaymentMethod | null;
 }): boolean {
-  return transaction.type === "debit" && !!transaction.paymentMethod;
+  return transaction.type === "debit";
 }

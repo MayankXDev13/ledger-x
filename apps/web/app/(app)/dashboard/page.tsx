@@ -7,7 +7,9 @@ import {
   useDashboardMetrics,
   useRecentTransactions,
 } from "@/hooks/useDashboard";
-import { useCustomers } from "@/hooks/useCustomers";
+import { CustomerDialog } from "@/components/customers/CustomerDialog";
+import { summarizeBalances } from "@ledger-x/ledger-cache";
+import { useCustomerBalances, useCustomers } from "@/hooks/useCustomers";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,8 +25,6 @@ import {
 import {
   TrendingUp,
   TrendingDown,
-  Users,
-  DollarSign,
   Activity,
   ArrowUpRight,
   ArrowDownRight,
@@ -103,81 +103,6 @@ function monthLabel(month: string) {
   return formatMonthLabel(month);
 }
 
-/* ── Metric Card ── */
-function MetricCard({
-  title,
-  value,
-  icon: Icon,
-  trend,
-  trendLabel,
-  accent,
-  loading,
-}: {
-  title: string;
-  value: string;
-  icon: React.ElementType;
-  trend?: "up" | "down" | "neutral";
-  trendLabel?: string;
-  /** Token-driven accent. No violet, no blue — orange is the only brand hue. */
-  accent: { bg: string; icon: string; ring: string };
-  loading?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        "relative rounded-xl border bg-card overflow-hidden",
-        accent.ring
-      )}
-    >
-      <div className="relative p-5">
-        <div className="flex items-start justify-between mb-3">
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-            {title}
-          </p>
-          <div
-            className={cn(
-              "w-8 h-8 rounded-lg flex items-center justify-center",
-              accent.icon
-            )}
-          >
-            <Icon className="w-4 h-4" />
-          </div>
-        </div>
-
-        {loading ? (
-          <div className="space-y-2">
-            <Skeleton className="h-8 w-28" />
-            <Skeleton className="h-3.5 w-20" />
-          </div>
-        ) : (
-          <div>
-            <p className="text-2xl font-bold text-foreground tabular-nums">{value}</p>
-            {trendLabel && (
-              <div
-                className={cn(
-                  "flex items-center gap-1 mt-1 text-xs font-medium",
-                  trend === "up"
-                    ? "text-positive"
-                    : trend === "down"
-                      ? "text-destructive"
-                      : "text-muted-foreground"
-                )}
-              >
-                {trend === "up" ? (
-                  <ArrowUpRight className="w-3 h-3" />
-                ) : trend === "down" ? (
-                  <ArrowDownRight className="w-3 h-3" />
-                ) : null}
-                {trendLabel}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 /* ── Tooltips ── */
 
 /** Single-series tooltip that keeps the sign and entry label of the value. */
@@ -211,41 +136,6 @@ function FlowTooltip({
   );
 }
 
-/** Two-series tooltip that keeps the sign of every value. */
-function TrendTooltip({
-  active,
-  payload,
-  label,
-}: {
-  active?: boolean;
-  payload?: Array<{ name?: string; value?: number; color?: string; dataKey?: string }>;
-  label?: string | number;
-}) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="bg-card border border-border rounded-lg px-3 py-2 shadow-xl text-xs space-y-1">
-      <p className="text-muted-foreground">
-        {typeof label === "string" ? monthLabel(label) : label}
-      </p>
-      {payload.map((entry) => (
-        <p
-          key={entry.dataKey ?? entry.name}
-          className="font-semibold flex items-center justify-between gap-4"
-        >
-          <span className="flex items-center gap-1.5">
-            <span
-              className="w-2 h-2 rounded-full shrink-0"
-              style={{ backgroundColor: entry.color }}
-            />
-            {entry.name}
-          </span>
-          <span className="tabular-nums">{formatCurrency(entry.value ?? 0)}</span>
-        </p>
-      ))}
-    </div>
-  );
-}
-
 export default function DashboardPage() {
   const {
     data: metrics,
@@ -266,8 +156,16 @@ export default function DashboardPage() {
     refetch: refetchAnalytics,
   } = useDashboardAnalytics();
   const { data: customers } = useCustomers();
+  const balances = useCustomerBalances();
+  const totals = React.useMemo(
+    () => balances.data && !balances.isError ? summarizeBalances(balances.data) : null,
+    [balances.data, balances.isError],
+  );
+  const collect = totals?.collect ?? (analyticsError ? undefined : analytics?.totalReceivables);
+  const net = totals?.net ?? (metricsError ? undefined : metrics?.totalBalance);
   const { user } = useAuth();
 
+  const [addOpen, setAddOpen] = React.useState(false);
   const [entryOpen, setEntryOpen] = React.useState(false);
   const [entryType, setEntryType] = React.useState<"credit" | "debit">("debit");
 
@@ -323,27 +221,10 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button
-            asChild
-            size="icon"
-            aria-label="Add customer"
-            className="size-11 lg:hidden bg-muted text-foreground border border-border"
-          >
-            <Link href="/customers">
-              <Plus className="w-4 h-4" aria-hidden="true" />
-            </Link>
-          </Button>
-          <Link href="/customers" className="hidden lg:block">
-            <Button
-              size="sm"
-              className="gap-1.5 bg-gradient-brand text-primary-foreground font-semibold text-xs h-8 shadow-sm shadow-primary/20 hover:opacity-90"
-            >
-              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              Add Customer
-            </Button>
-          </Link>
-        </div>
+        <Button variant="outline" className="min-h-11 gap-2" onClick={() => setAddOpen(true)}>
+          <Plus aria-hidden="true" /> Add Customer
+        </Button>
+        <CustomerDialog open={addOpen} onClose={() => setAddOpen(false)} />
       </div>
 
       {/* ─── Metric Cards ─── */}
@@ -354,134 +235,47 @@ export default function DashboardPage() {
           onRetry={() => refetchMetrics()}
         />
       ) : null}
-      {/* Mobile: one hero, one primary action, one compact stat row. */}
-      <div className="lg:hidden flex flex-col gap-4">
-        <div className="rounded-xl border border-primary/20 bg-card p-5">
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-            {TOTAL_OUTSTANDING_LABEL}
-          </p>
-          {metricsLoading ? (
-            <Skeleton className="h-9 w-40 mt-2" />
-          ) : (
-            <p className="text-3xl font-bold text-foreground tabular-nums mt-2">
-              {metrics ? formatBalance(metrics.totalBalance) : "—"}
+      <section aria-label="Ledger overview" className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-xl border border-primary/20 bg-card p-4 sm:p-5">
+          <h2 className="text-sm font-semibold text-muted-foreground">{TOTAL_OUTSTANDING_LABEL}</h2>
+          {collect == null && analyticsLoading ? <Skeleton className="mt-1 h-9 w-40" /> : (
+            <p className="text-3xl font-bold tabular-nums mt-1">
+              {collect != null ? formatCurrency(collect) : "—"}
             </p>
           )}
-          <p className="text-xs text-muted-foreground mt-1">
-            {metrics && metrics.totalBalance < 0
-              ? `Net advance payable across ${metrics.totalCustomers} customers`
-              : `Across ${metrics ? metrics.totalCustomers : "—"} customers`}
-          </p>
+          {!totals && balances.isError && (
+            <Button variant="outline" className="min-h-11" onClick={() => {
+              void balances.refetch();
+              if (analyticsError) void refetchAnalytics();
+            }}>Balances unavailable · Retry</Button>
+          )}
+          {customers?.some(customer => customer.isSample) && (
+            <p className="text-sm mt-1">Includes sample balances · <Link className="underline" href="/settings">Remove in Settings</Link></p>
+          )}
           <div className="mt-4 grid grid-cols-2 gap-2">
-            <Button
-              className="h-12 gap-1.5 bg-gradient-brand text-primary-foreground font-semibold"
-              onClick={() => openEntry("debit")}
-            >
-              <ArrowDownRight className="w-4 h-4" aria-hidden="true" />
-              Record payment
+            <Button className="min-h-12 h-auto whitespace-normal gap-1 px-1 bg-gradient-brand font-semibold" onClick={() => openEntry("debit")}>
+              <ArrowDownRight aria-hidden="true" /> Record payment
             </Button>
-            <Button
-              variant="outline"
-              className="h-12 gap-1.5 border-border/60 font-semibold"
-              onClick={() => openEntry("credit")}
-            >
-              <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-              Give credit
+            <Button variant="outline" className="min-h-12 h-auto whitespace-normal gap-1 px-1 font-semibold" onClick={() => openEntry("credit")}>
+              <ArrowUpRight aria-hidden="true" /> Give credit
             </Button>
           </div>
         </div>
-        <div className="rounded-xl border border-border bg-card grid grid-cols-2 divide-x divide-border/60">
-          <div className="px-4 py-3">
-            <p className="text-xs font-semibold text-muted-foreground">Customers</p>
-            <p className="text-lg font-bold text-foreground tabular-nums mt-0.5">
-              {metrics ? metrics.totalCustomers : "—"}
-            </p>
-          </div>
-          <div className="px-4 py-3">
-            <p className="text-xs font-semibold text-muted-foreground">Monthly net</p>
-            <p className="text-lg font-bold text-foreground tabular-nums mt-0.5">
-              {metrics
-                ? formatSignedCurrency(
-                    metrics.monthlyNet,
-                    metrics.monthlyNet > 0 ? "+" : metrics.monthlyNet < 0 ? "−" : "",
-                  )
-                : "—"}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Desktop: the three-tile row is unchanged. */}
-      <div className="hidden lg:grid lg:grid-cols-3 gap-4">
-        <MetricCard
-          title={TOTAL_OUTSTANDING_LABEL}
-          value={metrics ? formatBalance(metrics.totalBalance) : "—"}
-          icon={DollarSign}
-          trend={
-            metrics?.totalBalance
-              ? metrics.totalBalance > 0
-                ? "up"
-                : "down"
-              : "neutral"
-          }
-          trendLabel={
-            metrics && metrics.totalBalance < 0
-              ? "Net advance payable to customers"
-              : "Across active customers"
-          }
-          accent={{
-            bg: "bg-primary/10",
-            icon: "bg-primary/15 text-primary",
-            ring: "border-primary/20",
-          }}
-          loading={metricsLoading}
-        />
-        <MetricCard
-          title="Total Customers"
-          value={metrics ? String(metrics.totalCustomers) : "—"}
-          icon={Users}
-          trend="neutral"
-          trendLabel="Active customers"
-          accent={{
-            bg: "bg-muted",
-            icon: "bg-muted text-foreground",
-            ring: "border-border",
-          }}
-          loading={metricsLoading}
-        />
-        <MetricCard
-          title="Monthly Net"
-          value={
-            metrics
-              ? formatSignedCurrency(
-                  metrics.monthlyNet,
-                  metrics.monthlyNet > 0 ? "+" : metrics.monthlyNet < 0 ? "−" : "",
-                )
-              : "—"
-          }
-          icon={Activity}
-          trend={
-            metrics?.monthlyNet
-              ? metrics.monthlyNet > 0
-                ? "up"
-                : "down"
-              : "neutral"
-          }
-          trendLabel={
-            metrics && metrics.monthlyNet > 0
-              ? "Net credit added this month"
-              : metrics && metrics.monthlyNet < 0
-                ? "Net payments collected this month"
-                : "Balanced this month"
-          }
-          accent={{
-            bg: "bg-muted",
-            icon: "bg-muted text-foreground",
-            ring: "border-border",
-          }}
-          loading={metricsLoading}
-        />
-      </div>
+        <dl className="grid grid-cols-2 gap-px rounded-xl overflow-hidden border bg-border">
+          {[
+            ["Customer advances", totals ? formatCurrency(totals.advances) : "—"],
+            ["Net balance", net != null ? formatBalance(net) : "—"],
+            ["Customers", metrics && !metricsError ? metrics.totalCustomers : "—"],
+            ["Monthly net", metrics && !metricsError ? formatSignedCurrency(metrics.monthlyNet,
+              metrics.monthlyNet > 0 ? "+" : metrics.monthlyNet < 0 ? "−" : "") : "—"],
+          ].map(([label, value]) => (
+            <div key={label} className="flex flex-col justify-center bg-card px-3 py-3 sm:px-5">
+              <dt className="text-xs font-semibold text-muted-foreground">{label}</dt>
+              <dd className="mt-1 font-bold tabular-nums sm:text-lg">{metricsLoading ? <Skeleton className="h-6 w-16" /> : value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
       {/* ─── Charts Row ─── */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
@@ -498,7 +292,7 @@ export default function DashboardPage() {
             </div>
             <Badge
               variant="outline"
-              className="text-primary border-primary/30 bg-primary/5 text-xs font-semibold"
+              className="text-foreground border-primary/30 bg-primary/5 text-xs font-semibold"
             >
               Last 5 entries
             </Badge>
@@ -599,146 +393,111 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
 
-        {/* Bar chart by type */}
-        <Card className="border-border/60 bg-card flex flex-col h-full">
-          <CardHeader className="pb-0 pt-4 px-5 shrink-0">
-            <CardTitle className="text-sm font-semibold text-foreground">
-              By Type
-            </CardTitle>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Credit vs Debit breakdown
-            </p>
-          </CardHeader>
-          <CardContent className="pt-4 px-2 pb-4 flex-1 flex flex-col justify-between">
-            {txnsLoading ? (
-              <Skeleton className="h-52 w-full" />
-            ) : txnsError ? (
-              <QueryErrorState
-                title="Could not load the breakdown"
-                onRetry={() => refetchTxns()}
-              />
-            ) : chartData.length > 0 ? (
-              <>
-                <ChartContainer
-                  config={typeChartConfig}
-                  className="h-[200px] w-full aspect-auto"
-                  role="img"
-                  aria-label={`Credit given versus payment received across the last ${chartData.length} ledger entries`}
-                >
-                  <BarChart
-                    data={chartData}
-                    margin={{ top: 10, right: 8, left: 8, bottom: 0 }}
-                    accessibilityLayer
-                  >
-                    <defs>
-                      <pattern
-                        id="hatchTypeCredit"
-                        width="6"
-                        height="6"
-                        patternUnits="userSpaceOnUse"
-                        patternTransform="rotate(45)"
-                      >
-                        <rect width="6" height="6" fill="var(--chart-2)" fillOpacity={0.35} />
-                        <line
-                          x1="0"
-                          y1="0"
-                          x2="0"
-                          y2="6"
-                          stroke="var(--chart-2)"
-                          strokeWidth="2.5"
-                        />
-                      </pattern>
-                    </defs>
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke="var(--border)"
-                      vertical={false}
-                    />
-                    <XAxis
-                      dataKey="name"
-                      tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <YAxis
-                      tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
-                      axisLine={false}
-                      tickLine={false}
-                      width={52}
-                      tickFormatter={(v) => formatSignedCompactCurrency(Number(v))}
-                    />
-                    <ChartTooltip
-                      content={
-                        <ChartTooltipContent
-                          indicator="line"
-                          labelFormatter={(value, tooltipPayload) =>
-                            tooltipPayload?.[0]?.payload?.tooltipLabel ??
-                            String(value ?? "")
-                          }
-                          formatter={(value, name, item) => (
-                            <div className="flex w-full items-center justify-between gap-4">
-                              <span className="text-muted-foreground">
-                                {item?.payload?.typeLabel ?? name}
-                              </span>
-                              <span className="font-semibold tabular-nums text-foreground">
-                                {item?.payload?.sign ?? ""}
-                                {formatCurrency(Number(value))}
-                              </span>
-                            </div>
-                          )}
-                        />
-                      }
-                      cursor={false}
-                    />
-                    <Bar dataKey="amount" radius={[6, 6, 0, 0]}>
-                      {chartData.map((entry) => (
-                        <Cell
-                          key={entry.id}
-                          fill={
-                            entry.type === "debit"
-                              ? "var(--chart-1)"
-                              : "url(#hatchTypeCredit)"
-                          }
-                          fillOpacity={0.9}
-                        />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ChartContainer>
-                <div className="flex flex-wrap items-center gap-4 px-3 pt-2 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1.5">
-                    <span
-                      className="w-2 h-2 rounded-sm shrink-0"
-                      style={{
-                        backgroundImage:
-                          "repeating-linear-gradient(45deg, var(--chart-2) 0 2px, transparent 2px 4px)",
-                        boxShadow: "inset 0 0 0 1px var(--chart-2)",
-                      }}
-                    />
-                    Credit given (hatched)
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span
-                      className="w-2 h-2 rounded-full shrink-0"
-                      style={{ backgroundColor: "var(--chart-1)" }}
-                    />
-                    Payment received
-                  </span>
+        {/* Top debtors + aging */}
+        <div className="flex flex-col gap-4 h-full">
+          <Card className="border-border/60 bg-card flex-1 flex flex-col">
+            <CardHeader className="pb-2 pt-4 px-5 shrink-0">
+              <CardTitle className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <HandCoins className="w-4 h-4 text-primary" />
+                Top Debtors
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-0 pb-2 flex-1 flex flex-col">
+              {analyticsLoading ? (
+                <div className="space-y-2 px-5">
+                  {[...Array(3)].map((_, i) => (
+                    <Skeleton key={i} className="h-10 w-full" />
+                  ))}
                 </div>
-                <p className="px-3 pt-1 text-xs text-muted-foreground">
-                  Across the last {chartData.length} entries you gave{" "}
-                  {formatCurrency(flowTotals.credit)} in credit and received{" "}
-                  {formatCurrency(flowTotals.paid)} in payments.
-                </p>
-              </>
-            ) : (
-              <div className="h-52 flex flex-col items-center justify-center gap-2 text-muted-foreground">
-                <TrendingUp className="w-8 h-8 opacity-30" />
-                <p className="text-sm">No data</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+              ) : analyticsError ? (
+                <div className="px-5 py-4">
+                  <QueryErrorState
+                    title="Could not load the debtors"
+                    onRetry={() => refetchAnalytics()}
+                  />
+                </div>
+              ) : analytics && analytics.topDebtors.length > 0 ? (
+                <div className="divide-y divide-border/40">
+                  {analytics.topDebtors.map((debtor) => (
+                    <Link
+                      key={debtor.customerId}
+                      href={`/customers/detail?id=${debtor.customerId}`}
+                      className="flex items-center gap-3 px-5 py-2.5 hover:bg-muted/20 transition-colors"
+                    >
+                      <div className="w-7 h-7 rounded-lg bg-primary/10 text-foreground flex items-center justify-center font-bold text-xs shrink-0">
+                        {debtor.name.charAt(0).toUpperCase()}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-semibold text-foreground truncate">
+                          {debtor.name}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {debtor.ageDays === null
+                            ? "No unpaid credit"
+                            : debtor.ageDays === 0
+                              ? "Unpaid today"
+                              : `Unpaid ${debtor.ageDays}d`}
+                        </p>
+                      </div>
+                      <span className="text-xs font-bold text-foreground tabular-nums shrink-0">
+                        {formatCurrency(debtor.outstanding)}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-8 px-5 text-center text-muted-foreground">
+                  <CheckCircle2 className="w-6 h-6 opacity-30 mb-1.5" />
+                  <p className="text-xs">No outstanding balances</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="border-border/60 bg-card shrink-0">
+            <CardHeader className="pb-2 pt-4 px-5">
+              <CardTitle className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Clock className="w-4 h-4 text-primary" />
+                Receivables Aging
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-5 pb-4">
+              {analyticsLoading ? (
+                <Skeleton className="h-16 w-full" />
+              ) : analyticsError ? (
+                <QueryErrorState
+                  title="Could not load receivables aging"
+                  onRetry={() => refetchAnalytics()}
+                />
+              ) : (
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { key: "0-30", tone: "text-foreground", bg: "bg-muted", strong: false },
+                      { key: "31-60", tone: "text-foreground", bg: "bg-muted", strong: false },
+                      { key: "60+", tone: "text-destructive", bg: "bg-destructive/10", strong: true },
+                    ] as const
+                  ).map(({ key, tone, bg, strong }) => (
+                    <div
+                      key={key}
+                      className={cn("rounded-lg border border-border/40 p-2.5", bg)}
+                    >
+                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        {key} days
+                      </p>
+                      <p className={cn("text-sm font-bold tabular-nums mt-0.5", tone)}>
+                        {formatCurrency(analytics?.aging[key] ?? 0)}
+                      </p>
+                      {strong ? (
+                        <p className="text-xs font-semibold text-destructive">Overdue</p>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </div>
 
       {/* ─── Analytics: trend, debtors, aging ─── */}
@@ -895,7 +654,7 @@ export default function DashboardPage() {
                     <DialogContent className="max-w-3xl sm:max-w-3xl w-[94vw] bg-card border-border/60 p-6 shadow-2xl">
                       <DialogHeader className="space-y-1.5 pb-2">
                         <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                          <div className="w-8 h-8 rounded-lg bg-primary/10 text-foreground flex items-center justify-center shrink-0">
                             <Calendar className="w-4 h-4" />
                           </div>
                           <div>
@@ -1027,111 +786,146 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
 
-        {/* Top debtors + aging */}
-        <div className="flex flex-col gap-4 h-full">
-          <Card className="border-border/60 bg-card flex-1 flex flex-col">
-            <CardHeader className="pb-2 pt-4 px-5 shrink-0">
-              <CardTitle className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <HandCoins className="w-4 h-4 text-primary" />
-                Top Debtors
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="px-0 pb-2 flex-1 flex flex-col">
-              {analyticsLoading ? (
-                <div className="space-y-2 px-5">
-                  {[...Array(3)].map((_, i) => (
-                    <Skeleton key={i} className="h-10 w-full" />
-                  ))}
+        {/* Bar chart by type */}
+        <Card className="border-border/60 bg-card flex flex-col h-full">
+          <CardHeader className="pb-0 pt-4 px-5 shrink-0">
+            <CardTitle className="text-sm font-semibold text-foreground">
+              By Type
+            </CardTitle>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Credit given and payments received
+            </p>
+          </CardHeader>
+          <CardContent className="pt-4 px-2 pb-4 flex-1 flex flex-col justify-between">
+            {txnsLoading ? (
+              <Skeleton className="h-52 w-full" />
+            ) : txnsError ? (
+              <QueryErrorState
+                title="Could not load the breakdown"
+                onRetry={() => refetchTxns()}
+              />
+            ) : chartData.length > 0 ? (
+              <>
+                <ChartContainer
+                  config={typeChartConfig}
+                  className="h-[200px] w-full aspect-auto"
+                  role="img"
+                  aria-label={`Credit given versus payment received across the last ${chartData.length} ledger entries`}
+                >
+                  <BarChart
+                    data={chartData}
+                    margin={{ top: 10, right: 8, left: 8, bottom: 0 }}
+                    accessibilityLayer
+                  >
+                    <defs>
+                      <pattern
+                        id="hatchTypeCredit"
+                        width="6"
+                        height="6"
+                        patternUnits="userSpaceOnUse"
+                        patternTransform="rotate(45)"
+                      >
+                        <rect width="6" height="6" fill="var(--chart-2)" fillOpacity={0.35} />
+                        <line
+                          x1="0"
+                          y1="0"
+                          x2="0"
+                          y2="6"
+                          stroke="var(--chart-2)"
+                          strokeWidth="2.5"
+                        />
+                      </pattern>
+                    </defs>
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      stroke="var(--border)"
+                      vertical={false}
+                    />
+                    <XAxis
+                      dataKey="name"
+                      tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
+                      axisLine={false}
+                      tickLine={false}
+                      width={52}
+                      tickFormatter={(v) => formatSignedCompactCurrency(Number(v))}
+                    />
+                    <ChartTooltip
+                      content={
+                        <ChartTooltipContent
+                          indicator="line"
+                          labelFormatter={(value, tooltipPayload) =>
+                            tooltipPayload?.[0]?.payload?.tooltipLabel ??
+                            String(value ?? "")
+                          }
+                          formatter={(value, name, item) => (
+                            <div className="flex w-full items-center justify-between gap-4">
+                              <span className="text-muted-foreground">
+                                {item?.payload?.typeLabel ?? name}
+                              </span>
+                              <span className="font-semibold tabular-nums text-foreground">
+                                {item?.payload?.sign ?? ""}
+                                {formatCurrency(Number(value))}
+                              </span>
+                            </div>
+                          )}
+                        />
+                      }
+                      cursor={false}
+                    />
+                    <Bar dataKey="amount" radius={[6, 6, 0, 0]}>
+                      {chartData.map((entry) => (
+                        <Cell
+                          key={entry.id}
+                          fill={
+                            entry.type === "debit"
+                              ? "var(--chart-1)"
+                              : "url(#hatchTypeCredit)"
+                          }
+                          fillOpacity={0.9}
+                        />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ChartContainer>
+                <div className="flex flex-wrap items-center gap-4 px-3 pt-2 text-xs text-muted-foreground">
+                  <span className="flex items-center gap-1.5">
+                    <span
+                      className="w-2 h-2 rounded-sm shrink-0"
+                      style={{
+                        backgroundImage:
+                          "repeating-linear-gradient(45deg, var(--chart-2) 0 2px, transparent 2px 4px)",
+                        boxShadow: "inset 0 0 0 1px var(--chart-2)",
+                      }}
+                    />
+                    Credit given (hatched)
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: "var(--chart-1)" }}
+                    />
+                    Payment received
+                  </span>
                 </div>
-              ) : analyticsError ? (
-                <div className="px-5 py-4">
-                  <QueryErrorState
-                    title="Could not load the debtors"
-                    onRetry={() => refetchAnalytics()}
-                  />
-                </div>
-              ) : analytics && analytics.topDebtors.length > 0 ? (
-                <div className="divide-y divide-border/40">
-                  {analytics.topDebtors.map((debtor) => (
-                    <Link
-                      key={debtor.customerId}
-                      href={`/customers/detail?id=${debtor.customerId}`}
-                      className="flex items-center gap-3 px-5 py-2.5 hover:bg-muted/20 transition-colors"
-                    >
-                      <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-xs shrink-0">
-                        {debtor.name.charAt(0).toUpperCase()}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-semibold text-foreground truncate">
-                          {debtor.name}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {debtor.ageDays === null
-                            ? "No unpaid credit"
-                            : debtor.ageDays === 0
-                              ? "Unpaid today"
-                              : `Unpaid ${debtor.ageDays}d`}
-                        </p>
-                      </div>
-                      <span className="text-xs font-bold text-foreground tabular-nums shrink-0">
-                        {formatCurrency(debtor.outstanding)}
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center py-8 px-5 text-center text-muted-foreground">
-                  <CheckCircle2 className="w-6 h-6 opacity-30 mb-1.5" />
-                  <p className="text-xs">No outstanding balances</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card className="border-border/60 bg-card shrink-0">
-            <CardHeader className="pb-2 pt-4 px-5">
-              <CardTitle className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <Clock className="w-4 h-4 text-primary" />
-                Receivables Aging
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="px-5 pb-4">
-              {analyticsLoading ? (
-                <Skeleton className="h-16 w-full" />
-              ) : analyticsError ? (
-                <QueryErrorState
-                  title="Could not load receivables aging"
-                  onRetry={() => refetchAnalytics()}
-                />
-              ) : (
-                <div className="grid grid-cols-3 gap-2">
-                  {(
-                    [
-                      { key: "0-30", tone: "text-foreground", bg: "bg-muted", strong: false },
-                      { key: "31-60", tone: "text-destructive", bg: "bg-destructive/10", strong: false },
-                      { key: "60+", tone: "text-destructive", bg: "bg-destructive/20", strong: true },
-                    ] as const
-                  ).map(({ key, tone, bg, strong }) => (
-                    <div
-                      key={key}
-                      className={cn("rounded-lg border border-border/40 p-2.5", bg)}
-                    >
-                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        {key} days
-                      </p>
-                      <p className={cn("text-sm font-bold tabular-nums mt-0.5", tone)}>
-                        {formatCurrency(analytics?.aging[key] ?? 0)}
-                      </p>
-                      {strong ? (
-                        <p className="text-xs font-semibold text-destructive">Overdue</p>
-                      ) : null}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+                <p className="px-3 pt-1 text-xs text-muted-foreground">
+                  Across the last {chartData.length} entries you gave{" "}
+                  {formatCurrency(flowTotals.credit)} in credit and received{" "}
+                  {formatCurrency(flowTotals.paid)} in payments.
+                </p>
+              </>
+            ) : (
+              <div className="h-52 flex flex-col items-center justify-center gap-2 text-muted-foreground">
+                <TrendingUp className="w-8 h-8 opacity-30" />
+                <p className="text-sm">No data</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       {/* ─── Recent Transactions ─── */}
@@ -1145,16 +939,13 @@ export default function DashboardPage() {
               Latest activity across all customers
             </p>
           </div>
-          <Link href="/customers">
-            <Button
+          <Button asChild
               variant="ghost"
               size="sm"
-              className="text-primary hover:text-primary/80 gap-1 text-xs h-7"
+              className="text-brand-text gap-1 text-xs min-h-11"
             >
-              View all
-              <ChevronRight className="w-3.5 h-3.5" />
+              <Link href="/customers">Browse customers <ChevronRight className="w-3.5 h-3.5" /></Link>
             </Button>
-          </Link>
         </CardHeader>
         <CardContent className="px-0 pb-0">
           {txnsLoading ? (
@@ -1240,16 +1031,9 @@ export default function DashboardPage() {
             <div className="flex flex-col items-center justify-center py-12 gap-3 text-muted-foreground">
               <Activity className="w-8 h-8 opacity-30" />
               <p className="text-sm">No recent transactions</p>
-              <Link href="/customers">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-xs h-7 gap-1.5 border-border/50"
-                >
-                  <Plus className="w-3 h-3" />
-                  Add your first customer
-                </Button>
-              </Link>
+              <Button variant="outline" onClick={() => setAddOpen(true)}>
+                <Plus aria-hidden="true" /> Add customer
+              </Button>
             </div>
           )}
         </CardContent>

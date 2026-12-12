@@ -1,3 +1,4 @@
+import { matchesEntry } from "./payments";
 import { describe, expect, test } from "bun:test";
 import { balanceTone, moneyPresentation, moneyTextClass, OVERDUE_AFTER_DAYS } from "./money";
 import {
@@ -24,15 +25,13 @@ describe("moneyPresentation", () => {
     expect(moneyTextClass(result.tone)).toBe("text-positive");
   });
 
-  test("a debit without a payment method is a plain debit", () => {
-    const result = moneyPresentation({ type: "debit" });
-    expect(result.tone).toBe("debit");
-    expect(result.sign).toBe("−");
-  });
-
-  test("an unpaid balance strictly older than 60 days (60+ bucket) is overdue", () => {
-    expect(moneyPresentation({ type: "debit", ageDays: OVERDUE_AFTER_DAYS + 1 }).tone).toBe("overdue");
-    expect(moneyPresentation({ type: "debit", ageDays: OVERDUE_AFTER_DAYS }).tone).toBe("debit");
+  test("a payment without a method stays a payment in history and search", () => {
+    const payment = { type: "debit", paymentMethod: null } as const;
+    expect(moneyPresentation(payment)).toEqual({ tone: "paid", sign: "−", label: "Payment received" });
+    expect(matchesEntry(payment, " Payment ", "all")).toBe(true);
+    expect(matchesEntry(payment, "", "credit")).toBe(false);
+    expect(matchesEntry({ ...payment, paymentMethod: "upi" }, "UPI", "debit")).toBe(true);
+    expect(matchesEntry({ ...payment, note: "Groceries" }, "grocer", "all")).toBe(true);
   });
 
   test("a payment stays a payment even when it is old", () => {

@@ -6,6 +6,7 @@ interface CustomerGridProps {
   customers: Customer[];
   balances?: Map<string, { outstanding: number; ageDays: number | null }>;
   isLoading: boolean;
+  balancesLoading: boolean;
   onEdit: (customer: Customer) => void;
   onDelete: (id: string) => void;
 }
@@ -13,6 +14,7 @@ interface CustomerGridProps {
 export function CustomerGrid({
   customers,
   balances,
+  balancesLoading,
   isLoading,
   onEdit,
   onDelete,
@@ -43,6 +45,7 @@ export function CustomerGrid({
           key={customer.id}
           customer={customer}
           balance={balances?.get(customer.id)}
+          balancesLoading={balancesLoading}
           onEdit={onEdit}
           onDelete={onDelete}
         />

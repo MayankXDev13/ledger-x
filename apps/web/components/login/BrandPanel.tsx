@@ -35,7 +35,7 @@ export function BrandPanel() {
         </div>
 
         <div className="grid grid-cols-3 gap-3 pt-2">
-          {["Zero paper slips", "UPI collection link", "Works offline"].map((benefit) => (
+          {["Zero paper slips", "UPI collection link", "Offline entry on Android"].map((benefit) => (
             <div
               key={benefit}
               className="p-3.5 rounded-xl border border-white/15 bg-black/15 flex items-center justify-center text-center"

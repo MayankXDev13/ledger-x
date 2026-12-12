@@ -14,6 +14,7 @@ import { useState } from "react";
 import { useLocalSearchParams, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PaymentMethodSelector } from "@/components/PaymentMethodSelector";
+import { useCustomer } from "@/hooks/useCustomers";
 import { useOfflineQueue } from "@/hooks/useOfflineQueue";
 import type { PaymentMethod } from "@/lib/api";
 import { parseWholeRupeAmount } from "@/lib/amount";
@@ -26,7 +27,9 @@ export default function AddEntryScreen() {
     contactId: string;
     type: string;
   }>();
-  const { queueTransaction, isOnline } = useOfflineQueue();
+  const { queueTransaction, isOnline, pendingCustomers } = useOfflineQueue();
+  const pending = pendingCustomers.find((customer) => customer.id === contactId);
+  const customer = useCustomer(pending ? undefined : contactId).data ?? pending;
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null);
@@ -80,6 +83,7 @@ export default function AddEntryScreen() {
         <Text style={styles.title}>
           {entryType === "credit" ? "You Gave (Udhar)" : "You Got (Payment)"}
         </Text>
+        {customer && <Text style={styles.subtitle}>{customer.name} · {customer.phone}</Text>}
         <Text style={styles.subtitle}>
           {entryType === "credit"
             ? "Money or goods you gave on credit"

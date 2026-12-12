@@ -54,6 +54,18 @@ type Analytics = {
   totalReceivables: number;
 };
 
+// Derive all three figures from one snapshot, even if metrics and analytics
+// were refreshed at different times.
+export function summarizeBalances(balances: Record<string, Balance>) {
+  let collect = 0;
+  let advances = 0;
+  for (const { outstanding } of Object.values(balances)) {
+    collect += Math.max(0, outstanding);
+    advances += Math.max(0, -outstanding);
+  }
+  return { collect, advances, net: collect - advances };
+}
+
 function amount(tx: Transaction | undefined, type: Transaction["type"]) {
   return tx?.type === type ? tx.amount : 0;
 }
@@ -125,7 +137,11 @@ function patchCollection(
   client.setQueriesData<Collection>({ queryKey: collectionKeys.all }, (old) => {
     if (!old) return old;
     const existing = old.data.find((row) => row.customerId === customerId);
-    const outstanding = (existing?.outstanding ?? prior ?? 0) + delta;
+    // A missing collection row can be an advance. Wait for the server if
+    // neither a signed starting balance nor a positive row is available.
+    const starting = prior ?? existing?.outstanding;
+    if (starting === undefined) return old;
+    const outstanding = starting + delta;
     const data = old.data.filter((row) => row.customerId !== customerId);
     if (outstanding > 0) {
       const customer =
@@ -292,11 +308,11 @@ function patch(client: QueryClient, change: Change) {
       ageDays: outstanding <= 0 ? null : (row.ageDays ?? 0),
     };
   }
-  if (balances)
+  if (balances && priorAmount !== undefined)
     client.setQueryData(customerKeys.balances(), {
       ...balances,
       [customerId]: adjust(
-        prior ?? { outstanding: priorAmount ?? 0, ageDays: null },
+        prior ?? { outstanding: priorAmount, ageDays: null },
       ),
     });
   const month = new Date(tx.createdAt).toISOString().slice(0, 7);
@@ -315,10 +331,10 @@ function patch(client: QueryClient, change: Change) {
     if (!old) return old;
     const outstanding =
       priorAmount ??
-      old.topDebtors.find((d) => d.customerId === customerId)?.outstanding ??
-      0;
-    const receivableDelta =
-      Math.max(0, outstanding + delta) - Math.max(0, outstanding);
+      old.topDebtors.find((d) => d.customerId === customerId)?.outstanding;
+    const receivableDelta = outstanding === undefined
+      ? 0
+      : Math.max(0, outstanding + delta) - Math.max(0, outstanding);
     return {
       ...old,
       trend: old.trend.map((p) =>
@@ -348,6 +364,12 @@ export async function reconcileTransactions(
 ) {
   for (const customer of customers) {
     if (customer.deletedAt) continue;
+    // Only newly created customers have a known zero opening balance.
+    client.setQueryData<Record<string, Balance>>(customerKeys.balances(), (old) =>
+      old && !old[customer.id]
+        ? { ...old, [customer.id]: { outstanding: 0, ageDays: null } }
+        : old,
+    );
     client.setQueryData(customerKeys.detail(customer.id), customer);
     client.setQueryData<Customer[]>(
       customerKeys.lists(),

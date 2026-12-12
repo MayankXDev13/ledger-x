@@ -334,3 +334,37 @@ test("replay publishes the customer and collection before a slow refresh complet
   for (const key of [customerKeys.lists(), customerKeys.detail(customer.id)])
     expect(client.getQueryState(key)?.isInvalidated).toBe(true);
 });
+
+test("sync never assumes a zero balance from an absent collection row", async () => {
+  const client = seed();
+  client.setQueryData(customerKeys.lists(), [{ id: "advance", name: "A", phone: "1" }]);
+  await reconcileTransactions(client, [
+    { kind: "created", tx: { ...sale, id: "new-sale", customerId: "advance", amount: 200 } },
+  ]);
+  expect(client.getQueryData(customerKeys.balances())).not.toHaveProperty("advance");
+  expect(client.getQueryData(collectionKeys.list("age"))).toMatchObject({
+    totalReceivables: 60,
+    data: [{ customerId }],
+  });
+  expect(client.getQueryData(dashboardKeys.analytics())).toMatchObject({ totalReceivables: 60 });
+});
+
+test("sync only adds the part of a sale that exceeds an advance to collection", async () => {
+  const client = seed();
+  client.setQueryData(customerKeys.lists(), [{ id: "advance", name: "A", phone: "1" }]);
+  client.setQueryData(customerKeys.balances(), {
+    c1: { outstanding: 60, ageDays: 4 },
+    advance: { outstanding: -500, ageDays: null },
+  });
+  for (const [amount, expected] of [[200, -300], [500, 200]]) {
+    await reconcileTransactions(client, [
+      { kind: "created", tx: { ...sale, id: String(amount), customerId: "advance", amount } },
+    ]);
+    expect(client.getQueryData(customerKeys.balances())).toMatchObject({
+      advance: { outstanding: expected },
+    });
+    const totalReceivables = 60 + Math.max(0, expected);
+    expect(client.getQueryData(collectionKeys.list("age"))).toMatchObject({ totalReceivables });
+    expect(client.getQueryData(dashboardKeys.analytics())).toMatchObject({ totalReceivables });
+  }
+});

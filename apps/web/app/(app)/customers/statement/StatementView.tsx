@@ -15,7 +15,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/BrandLogo";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Calendar } from "@/components/ui/calendar";
@@ -365,7 +364,24 @@ export function StatementView() {
             </div>
 
             {/* Entries */}
-            <div className="rounded-lg border border-border overflow-x-auto print:border-border print:overflow-visible">
+            <ul aria-label="Statement entries" className="divide-y rounded-lg border sm:hidden print:hidden">
+              {statement.entries.map(entry => (
+                <li key={entry.id} className="p-3 space-y-1 text-sm">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-2 font-semibold">
+                    <span>{entry.type === "credit" ? "Credit given" : "Payment received"}</span>
+                    <span className="tabular-nums">{entry.type === "credit" ? "+" : "−"}{formatCurrency(entry.amount)}</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {format(new Date(entry.date), "dd MMM yyyy")}
+                    {entry.paymentMethod && ` · ${paymentMethodLabel(entry.paymentMethod)}`}
+                  </p>
+                  {entry.note && <p className="[overflow-wrap:anywhere]">{entry.note}</p>}
+                  <p className="text-xs">Balance after <strong>{formatBalance(entry.runningBalance)}{entry.runningBalance < 0 && " (advance)"}</strong></p>
+                </li>
+              ))}
+              {!hasEntries && <li className="p-4 text-sm">No transactions in this period.</li>}
+            </ul>
+            <div role="region" aria-label="Statement entries" tabIndex={0} className="hidden sm:block print:block rounded-lg border border-border overflow-x-auto print:overflow-visible">
               <table className="w-full min-w-[520px] text-left text-xs">
                 <thead className="bg-muted/40">
                   <tr className="text-xs uppercase tracking-wider text-muted-foreground">

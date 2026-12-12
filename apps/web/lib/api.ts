@@ -212,7 +212,7 @@ export const transactionsApi = {
     type: "credit" | "debit";
     paymentMethod?: PaymentMethod | null;
     note?: string;
-  }) => apiClient.post<Transaction>("/transactions", data).then((r) => r.data),
+  }) => apiClient.post<Transaction>("/transactions", data, { timeout: 20000 }).then((r) => r.data),
 
   update: (
     id: string,
@@ -225,7 +225,7 @@ export const transactionsApi = {
     },
   ) =>
     apiClient
-      .put<Transaction>(`/transactions/${id}`, data)
+      .put<Transaction>(`/transactions/${id}`, data, { timeout: 20000 })
       .then((response) => response.data),
 
   delete: (id: string) =>

@@ -3,7 +3,7 @@ import { TOTAL_OUTSTANDING_LABEL, oldestUnpaidLabel } from "./labels";
 
 describe("labels", () => {
   test("the ledger total has one name", () => {
-    expect(TOTAL_OUTSTANDING_LABEL).toBe("Total outstanding");
+    expect(TOTAL_OUTSTANDING_LABEL).toBe("To collect");
   });
 
   test("aging is written in full for zero, one and many days", () => {
