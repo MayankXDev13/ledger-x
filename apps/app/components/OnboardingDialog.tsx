@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  Alert,
   Modal,
   Pressable,
   Text,
@@ -79,8 +80,9 @@ export function OnboardingDialog() {
     setSeeding(true);
     try {
       await seedSampleMutation.mutateAsync();
+      Alert.alert("Examples loaded", "Your totals now include sample balances.");
     } catch {
-      // The dashboard reflects the failure; onboarding continues regardless.
+      Alert.alert("Could not load examples", "Try again from Profile.");
     } finally {
       setSeeding(false);
     }
@@ -128,7 +130,11 @@ export function OnboardingDialog() {
             accessibilityRole="button"
               accessibilityLabel="Load sample data"
               accessibilityState={{ disabled: seeding, busy: seeding }}
-              onPress={loadSample}
+              onPress={() => Alert.alert(
+                "Load sample data?",
+                "Examples count toward your totals and collection list. Remove them in Profile. Exports exclude them.",
+                [{ text: "Cancel", style: "cancel" }, { text: "Load examples", onPress: loadSample }],
+              )}
               disabled={seeding}
               className="mt-4 flex-row items-center justify-center gap-2 rounded-xl border border-line bg-surface-raised py-3"
             >

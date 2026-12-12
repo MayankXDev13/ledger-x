@@ -309,6 +309,15 @@ const server = Bun.serve({
         sort: url.searchParams.get("sort") === "age" ? "age" : "amount",
       });
     }
+    if (path === "/feature-flags") {
+      return reply({ flags: { collection: true, upi_collection: true, sample_data: true, account_deletion: true } });
+    }
+    if (path === "/customers/balances") {
+      return reply(Object.fromEntries(CUSTOMERS.map(({ id }) => {
+        const row = COLLECTION.find((r) => r.customerId === id);
+        return [id, { outstanding: row?.outstanding ?? 0, ageDays: row?.ageDays ?? null }];
+      })));
+    }
     if (path === "/customers") return reply(CUSTOMERS);
     if (path.startsWith("/customers/")) {
       const id = path.split("/")[2];

@@ -74,6 +74,7 @@ export function useTransaction(id: string) {
 export function useCreateTransaction() {
   const qc = useQueryClient();
   return useMutation({
+    networkMode: "always",
     mutationFn: transactionsApi.create,
     onMutate: () => trackMutation(qc),
     onSuccess: async (created, _input, current) => {
@@ -90,6 +91,7 @@ export function useCreateTransaction() {
 export function useUpdateTransaction() {
   const qc = useQueryClient();
   return useMutation({
+    networkMode: "always",
     mutationFn: ({
       id,
       data,

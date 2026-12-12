@@ -331,7 +331,8 @@ export const accountApi = {
 export const exportsApi = {
   customersCsv: () => requestText("/exports/customers.csv"),
 
-  transactionsCsv: () => requestText("/exports/transactions.csv"),
+  transactionsCsv: (customerId?: string) =>
+    requestText("/exports/transactions.csv" + (customerId ? `?customerId=${encodeURIComponent(customerId)}` : "")),
 };
 
 export const booksApi = {

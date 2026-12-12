@@ -54,7 +54,6 @@ import { QueryErrorState } from "@/components/QueryErrorState";
 
 import {
   useCustomer,
-  useDeleteCustomer,
   useCustomerBalances,
 } from "@/hooks/useCustomers";
 import {
@@ -68,6 +67,7 @@ import { cn } from "@/lib/utils";
 import { formatBalance, formatCurrency } from "@/lib/format";
 import { avatarGradient } from "@/lib/avatar";
 import { balanceTone } from "@/lib/money";
+import { matchesEntry } from "@/lib/payments";
 import { oldestUnpaidLabel } from "@/lib/labels";
 
 export function CustomerDetailView() {
@@ -108,7 +108,6 @@ export function CustomerDetailView() {
   } = useInfiniteCustomerTransactions(customerId, { pageSize });
 
   const deleteTransaction = useDeleteTransaction();
-  const deleteCustomer = useDeleteCustomer();
   const router = useRouter();
 
   const allTransactions = txnsData?.pages.flatMap((p) => p.data) ?? [];
@@ -117,6 +116,8 @@ export function CustomerDetailView() {
   /* ─ Analytics: whole-customer aggregates from the server, independent of
      the visible batch. Guards keep older API responses rendering instead of
      NaN during the rollout window. ─ */
+  const hasTotals = Number.isFinite(firstPage?.totalCredit) &&
+    Number.isFinite(firstPage?.totalDebit) && Number.isFinite(firstPage?.total);
   const totalCredit = Number(firstPage?.totalCredit ?? 0);
   const totalDebit = Number(firstPage?.totalDebit ?? 0);
 
@@ -124,7 +125,7 @@ export function CustomerDetailView() {
   const totalCount = firstPage?.total ?? 0;
 
   useEffect(() => {
-    if (!hasNextPage || isFetchingNextPage) return;
+    if (txnsError || !hasNextPage || isFetchingNextPage) return;
     const el = observerRef.current;
     if (!el) return;
     const observer = new IntersectionObserver(
@@ -137,19 +138,16 @@ export function CustomerDetailView() {
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, txnsError]);
 
-  /* ─ Search + type filter (client-side over the loaded transactions) ─ */
-  const filtered = allTransactions.filter((tx) => {
-    const matchesSearch = search
-      ? tx.note?.toLowerCase().includes(search.toLowerCase()) ||
-        tx.type.includes(search.toLowerCase())
-      : true;
-    const matchesType = typeFilter === "all" || tx.type === typeFilter;
-    return matchesSearch && matchesType;
-  });
+  const filtering = Boolean(search.trim()) || typeFilter !== "all";
+  const filtered = allTransactions.filter(tx => matchesEntry(tx, search, typeFilter));
+  const balanceStatus = !hasTotals
+    ? (txnsLoading ? "Loading balance…" : "Balance unavailable")
+    : txnsError ? "Last known balance" : null;
 
   const openAddTransaction = () => {
+    if (!customer) return;
     setEditingTx(null);
     setTxDialogOpen(true);
   };
@@ -194,7 +192,7 @@ export function CustomerDetailView() {
           <InlineProfileHeader
             customer={customer}
             balance={balance}
-            balanceUnavailable={txnsError}
+            balanceStatus={balanceStatus}
             ageDays={ageDays}
             onAddTransaction={openAddTransaction}
             onDelete={() => setDeletingCustomer(true)}
@@ -205,6 +203,13 @@ export function CustomerDetailView() {
           </div>
         )}
 
+        {balanceStatus && !txnsLoading && (
+          <div role="status" className="flex items-center justify-between gap-3 text-sm">
+            {hasTotals ? `Last known balance ${formatBalance(balance)} · May be outdated` : "Could not load balances."}
+            <Button variant="outline" className="min-h-11" onClick={() => refetchTxns()}>Retry</Button>
+          </div>
+        )}
+        {(!balanceStatus || txnsLoading) && <>
         {/* Analytics Cards — stacked hairline rows below sm, card grid at sm+ */}
         <div className="sm:hidden rounded-xl border border-border bg-card overflow-hidden">
           {[
@@ -264,6 +269,8 @@ export function CustomerDetailView() {
           />
         </div>
 
+        </>}
+
         {/* Transaction Section */}
         <div className="rounded-xl border border-border bg-card overflow-hidden">
           {/* Section toolbar */}
@@ -272,16 +279,16 @@ export function CustomerDetailView() {
               <h2 className="text-sm font-semibold text-foreground">
                 Transactions
               </h2>
-              {txnsData && (
+              {txnsData && !txnsError && (
                 <span className="text-xs font-semibold px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground">
-                  {allTransactions.length} of {totalCount}
+                  {filtering ? `${filtered.length} ${filtered.length === 1 ? "match" : "matches"} · ` : ""}{allTransactions.length} of {totalCount} loaded
                 </span>
               )}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               {/* Search */}
-              <div className="relative">
+              <div className="relative min-w-0 flex-1">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
                 <Input
                   id="transaction-search"
@@ -289,7 +296,7 @@ export function CustomerDetailView() {
                   placeholder="Search transactions…"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="pl-8 h-8 text-xs w-40 sm:w-52 bg-muted/30 border-border/50 focus:border-primary/50 focus:bg-background transition-all"
+                  className="pl-8 h-11 text-xs w-full sm:w-52 bg-muted/30 border-border/50 focus:border-primary/50 focus:bg-background transition-all"
                 />
               </div>
 
@@ -302,14 +309,14 @@ export function CustomerDetailView() {
               >
                 <SelectTrigger
                   aria-label="Filter transactions by type"
-                  className="h-8 w-24 sm:w-28 text-xs border-border/50 bg-muted/30"
+                  className="min-h-11 w-24 sm:w-28 text-xs border-border/50 bg-muted/30"
                 >
                   <SelectValue placeholder="All" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All</SelectItem>
                   <SelectItem value="credit">Credit</SelectItem>
-                  <SelectItem value="debit">Debit</SelectItem>
+                  <SelectItem value="debit">Payment</SelectItem>
                 </SelectContent>
               </Select>
 
@@ -320,8 +327,9 @@ export function CustomerDetailView() {
                 variant="outline"
                 size="icon"
                 aria-label="Add transaction"
-                className="size-11 shrink-0 border-border/60 hover:border-primary/40 text-muted-foreground hover:text-foreground"
-                onClick={openAddTransaction}
+                className="hidden lg:inline-flex size-11 shrink-0 border-border/60 hover:border-primary/40 text-muted-foreground hover:text-foreground"
+                disabled={!customer || customerError}
+          onClick={openAddTransaction}
               >
                 <Plus className="w-4 h-4" />
               </Button>
@@ -341,7 +349,8 @@ export function CustomerDetailView() {
             <TransactionList
               loading={txnsLoading}
               transactions={filtered}
-              hasActiveFilter={Boolean(search.trim()) || typeFilter !== "all"}
+              hasActiveFilter={filtering}
+              hasMore={hasNextPage}
               onClearFilters={() => {
                 setSearch("");
                 setTypeFilter("all");
@@ -375,9 +384,9 @@ export function CustomerDetailView() {
               </Button>
             </div>
           )}
-          {!hasNextPage && allTransactions.length > 0 && (
+          {!txnsError && !hasNextPage && allTransactions.length > 0 && (
             <div className="py-3 text-center text-xs text-muted-foreground border-t border-border/40">
-              Showing all {allTransactions.length} transaction{allTransactions.length === 1 ? "" : "s"}
+              {filtering ? `Showing ${filtered.length} of ${allTransactions.length} ${allTransactions.length === 1 ? "transaction" : "transactions"}` : `Showing all ${allTransactions.length} ${allTransactions.length === 1 ? "transaction" : "transactions"}`}
             </div>
           )}
         </div>
@@ -387,6 +396,7 @@ export function CustomerDetailView() {
       <div className="lg:hidden fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] left-0 right-0 px-4 py-3 bg-background/90 backdrop-blur-xl border-t border-border z-30">
         <Button
           className="w-full h-12 gap-2 bg-gradient-brand text-primary-foreground font-bold text-sm shadow-lg shadow-primary/20"
+          disabled={!customer || customerError}
           onClick={openAddTransaction}
         >
           <Plus className="w-4 h-4" />
@@ -397,7 +407,7 @@ export function CustomerDetailView() {
       {/* Dialogs */}
       <TransactionDialog
         open={txDialogOpen}
-        customerId={customerId}
+        customer={customer}
         transaction={editingTx}
         onClose={() => {
           setTxDialogOpen(false);
@@ -416,18 +426,9 @@ export function CustomerDetailView() {
       />
 
       <DeleteCustomerDialog
-        open={deletingCustomer}
-        customerName={customer?.name ?? ""}
+        customer={deletingCustomer ? customer : undefined}
         onClose={() => setDeletingCustomer(false)}
-        onConfirm={() => {
-          deleteCustomer.mutate(customerId, {
-            onSuccess: () => {
-              // Leave the page for the customer that no longer exists.
-              router.push("/customers");
-            },
-          });
-          setDeletingCustomer(false);
-        }}
+        onDeleted={() => router.push("/customers")}
       />
     </div>
   );
@@ -441,14 +442,14 @@ export function CustomerDetailView() {
 function InlineProfileHeader({
   customer,
   balance,
-  balanceUnavailable = false,
+  balanceStatus,
   ageDays,
   onAddTransaction,
   onDelete,
 }: {
   customer: Customer;
   balance: number;
-  balanceUnavailable?: boolean;
+  balanceStatus: string | null;
   ageDays: number | null;
   onAddTransaction: () => void;
   onDelete: () => void;
@@ -506,15 +507,15 @@ function InlineProfileHeader({
 
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
+                  <h1 className="break-all text-xl sm:text-2xl font-bold text-foreground tracking-tight">
                     {customer.name}
                   </h1>
-                  <Badge
+                  {!balanceStatus && <Badge
                     variant="outline"
                     className={cn(
                       "font-semibold",
                       isReceivable
-                        ? "border-primary/25 bg-primary/10 text-primary"
+                        ? "border-primary/25 bg-primary/10 text-foreground"
                         : isPayable
                           ? "border-border bg-muted text-muted-foreground"
                           : "border-positive/25 bg-positive/10 text-positive"
@@ -532,7 +533,7 @@ function InlineProfileHeader({
                       : isPayable
                         ? "Payable"
                         : "Settled"}
-                  </Badge>
+                  </Badge>}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 mt-2">
@@ -562,21 +563,21 @@ function InlineProfileHeader({
                     heroToneClass
                   )}
                 >
-                  {balanceUnavailable ? "—" : formatBalance(balance)}
+                  {balanceStatus ? "—" : formatBalance(balance)}
                 </div>
                 {/* Direction is always stated in text, never by colour alone. */}
                 <span
                   className={cn("text-xs font-medium", heroToneClass)}
                 >
-                  {balanceUnavailable
-                    ? "Balance unavailable"
+                  {balanceStatus
+                    ? balanceStatus
                     : isReceivable
                       ? "▲ Receivable from customer"
                       : isPayable
                         ? "▼ Payable to customer"
                         : "✓ All settled"}
                 </span>
-                {isReceivable && ageDays !== null && (
+                {!balanceStatus && isReceivable && ageDays !== null && (
                   <span
                     className={cn(
                       "text-xs font-medium whitespace-nowrap",

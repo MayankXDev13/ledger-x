@@ -7,7 +7,7 @@
  */
 
 /** The one label for the ledger total, wherever it is shown. */
-export const TOTAL_OUTSTANDING_LABEL = "Total outstanding";
+export const TOTAL_OUTSTANDING_LABEL = "To collect";
 
 /** Full, unabbreviated aging phrase used on cards and collection rows. */
 export function oldestUnpaidLabel(days: number): string {

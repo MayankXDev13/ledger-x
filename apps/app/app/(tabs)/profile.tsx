@@ -458,13 +458,12 @@ export default function ProfileScreen() {
               </View>
             </View>
 
-            {sampleDataEnabled && (
+            {((sampleDataEnabled && customersQuery.data) || hasSamples) && (
               <View className="mb-6">
                 <SectionHeader label="Sample data" className="mb-3" />
                 <View className="rounded-2xl border border-line bg-surface p-4">
                   <Text className="mb-3 font-mukta text-[13px] text-ink-muted">
-                    Sample customers and entries are labelled and never appear in
-                    exports.
+                    Examples count toward your totals and collection list until removed. Exports exclude them.
                   </Text>
                   <Button
                     title={hasSamples ? "Remove sample data" : "Load sample data"}

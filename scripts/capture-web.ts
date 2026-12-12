@@ -40,7 +40,7 @@ interface Shot {
 
 const SCREENS: Shot[] = [
   { name: "01-login", path: "/login", width: 1440, height: 900, waitFor: "Continue with Google" },
-  { name: "02-dashboard", path: "/dashboard", width: 1440, height: 900, waitFor: "Total outstanding" },
+  { name: "02-dashboard", path: "/dashboard", width: 1440, height: 900, waitFor: "To collect" },
   { name: "03-customers", path: "/customers", width: 1440, height: 900, waitFor: "Customers" },
   {
     name: "04-customer-detail",
@@ -59,7 +59,7 @@ const SCREENS: Shot[] = [
   { name: "06-collection", path: "/collection", width: 1440, height: 900, waitFor: "Collection" },
   { name: "07-settings", path: "/settings", width: 1440, height: 900, waitFor: "Account" },
   { name: "08-login-360", path: "/login", width: 360, height: 800, mobile: true, waitFor: "Continue with Google" },
-  { name: "09-dashboard-360", path: "/dashboard", width: 360, height: 800, mobile: true, waitFor: "Total outstanding" },
+  { name: "09-dashboard-360", path: "/dashboard", width: 360, height: 800, mobile: true, waitFor: "To collect" },
   { name: "10-customers-360", path: "/customers", width: 360, height: 800, mobile: true, waitFor: "Customers" },
   {
     name: "11-customer-detail-360",

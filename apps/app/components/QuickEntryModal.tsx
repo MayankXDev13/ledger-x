@@ -145,7 +145,7 @@ export function QuickEntryModal({
   const renderCustomerItem = ({ item }: { item: Customer }) => (
     <Pressable
             accessibilityRole="button"
-      accessibilityLabel={`Select ${item.name}`}
+      accessibilityLabel={`Select ${item.name}, ${item.phone}`}
       accessibilityState={{ selected: selectedCustomer?.id === item.id }}
       className={`flex-row items-center justify-between py-3 border-b border-line ${selectedCustomer?.id === item.id ? "bg-surface -mx-3 px-3" : ""}`}
       onPress={() => setSelectedCustomer(item)}
@@ -206,7 +206,11 @@ export function QuickEntryModal({
                     placeholder="Search customers..."
                     placeholderTextColor={colors.inkFaint}
                     value={searchQuery}
-                    onChangeText={setSearchQuery}
+                    accessibilityLabel="Search customers"
+                    onChangeText={(query) => {
+                      setSearchQuery(query);
+                      setSelectedCustomer(null);
+                    }}
                   />
                 </View>
               </View>
@@ -236,6 +240,11 @@ export function QuickEntryModal({
           style={{ paddingBottom: insets.bottom + 12 }}
         >
           <ScrollView bounces={false}>
+            {selectedCustomer && (
+              <Text accessibilityLiveRegion="polite" className="text-ink mb-2">
+                {selectedCustomer.name} · {selectedCustomer.phone}
+              </Text>
+            )}
             {error ? (
               <Text accessibilityLiveRegion="polite" className="text-danger-text text-sm">
                 {error}
@@ -246,14 +255,15 @@ export function QuickEntryModal({
               <Text className="text-white text-xl font-semibold">₹</Text>
               <TextInput
                 className="flex-1 py-4 text-xl font-semibold text-white"
-                placeholder="0.00"
+                placeholder="0"
+                accessibilityLabel="Amount in whole rupees"
                 placeholderTextColor={colors.inkFaint}
                 value={amount}
                 onChangeText={(text) => {
                   const filtered = text.replace(/[^0-9.]/g, "");
                   setAmount(filtered);
                 }}
-                keyboardType="decimal-pad"
+                keyboardType="number-pad"
               />
             </View>
 

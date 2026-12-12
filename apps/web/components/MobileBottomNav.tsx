@@ -75,10 +75,10 @@ export function MobileBottomNav() {
                 key={href}
                 href={href}
                 className={cn(
-                  "flex flex-col items-center gap-1 px-4 py-2 rounded-lg transition-all duration-150",
+                  "flex flex-col items-center gap-1 min-w-0 px-2 py-2 rounded-lg transition-all duration-150",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   active
-                    ? "text-primary"
+                    ? "text-brand-text"
                     : "text-muted-foreground hover:text-foreground"
                 )}
                 aria-current={active ? "page" : undefined}
@@ -93,8 +93,8 @@ export function MobileBottomNav() {
                 </div>
                 <span
                   className={cn(
-                    "text-xs font-semibold",
-                    active ? "text-primary" : "text-muted-foreground"
+                    "max-w-full truncate text-xs font-semibold",
+                    active ? "text-brand-text" : "text-muted-foreground"
                   )}
                 >
                   {label}
@@ -109,10 +109,10 @@ export function MobileBottomNav() {
             aria-expanded={accountOpen}
             aria-haspopup="dialog"
             className={cn(
-              "flex flex-col items-center gap-1 px-4 py-2 rounded-lg transition-all duration-150",
+              "flex flex-col items-center gap-1 min-w-0 px-2 py-2 rounded-lg transition-all duration-150",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               accountOpen
-                ? "text-primary"
+                ? "text-brand-text"
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
@@ -129,8 +129,8 @@ export function MobileBottomNav() {
             </div>
             <span
               className={cn(
-                "text-xs font-semibold",
-                accountOpen ? "text-primary" : "text-muted-foreground"
+                "max-w-full truncate text-xs font-semibold",
+                accountOpen ? "text-brand-text" : "text-muted-foreground"
               )}
             >
               {firstName}

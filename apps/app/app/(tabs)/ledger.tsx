@@ -37,7 +37,6 @@ function subtitleFor(t: Transaction): string {
   if (t.type === "credit") return "Credit note";
   const m = (t.paymentMethod ?? "").toLowerCase();
   if (m === "upi") return "UPI payment";
-  if (m) return "Payment received";
   return "Payment received";
 }
 
@@ -56,8 +55,8 @@ export default function LedgerScreen() {
   const recentQuery = useRecentTransactions();
   const customersQuery = useCustomers();
 
-  const entries = recentQuery.data ?? [];
-  const customers = customersQuery.data ?? [];
+  const entries = useMemo(() => recentQuery.data ?? [], [recentQuery.data]);
+  const customers = useMemo(() => customersQuery.data ?? [], [customersQuery.data]);
   const loading = recentQuery.isLoading || customersQuery.isLoading;
   const rawError = recentQuery.error ?? customersQuery.error;
   const error = rawError
@@ -66,9 +65,11 @@ export default function LedgerScreen() {
       : "Could not load your ledger"
     : null;
 
+  const { refetch: refetchCustomers } = customersQuery;
+  const { refetch: refetchRecent } = recentQuery;
   const fetchEntries = useCallback(async () => {
-    await Promise.all([recentQuery.refetch(), customersQuery.refetch()]);
-  }, [recentQuery.refetch, customersQuery.refetch]);
+    await Promise.all([refetchRecent(), refetchCustomers()]);
+  }, [refetchRecent, refetchCustomers]);
 
   useRefreshOnFocus(fetchEntries);
 
@@ -120,6 +121,8 @@ export default function LedgerScreen() {
       if (!q) return true;
       return (
         customerName(entry.customerId).toLowerCase().includes(q) ||
+        (entry.type === "credit" ? "credit given" : "payment received debit").includes(q) ||
+        entry.paymentMethod?.toLowerCase().includes(q) ||
         (entry.note ?? "").toLowerCase().includes(q)
       );
     });

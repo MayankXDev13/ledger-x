@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useCustomers, useCustomerBalances, useDeleteCustomer } from "@/hooks/useCustomers";
+import { useCustomers, useCustomerBalances } from "@/hooks/useCustomers";
 import { useCollection } from "@/hooks/useCollection";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { QueryErrorState } from "@/components/QueryErrorState";
@@ -17,19 +17,19 @@ import { Button } from "@/components/ui/button";
 
 export default function CustomersPage() {
   const { data: customers, isLoading, isError, refetch } = useCustomers();
-  const { data: balancesData } = useCustomerBalances();
+  const balanceQuery = useCustomerBalances();
+  const balancesData = balanceQuery.data;
   const { isEnabled } = useFeatureFlags();
   const { data: collectionData } = useCollection(
     "amount",
     !balancesData && isEnabled("collection"),
   );
-  const deleteCustomer = useDeleteCustomer();
 
   const balances = useMemo(() => {
     const map = new Map<string, { outstanding: number; ageDays: number | null }>();
     if (balancesData) {
       for (const [customerId, val] of Object.entries(balancesData)) {
-        map.set(customerId, val);
+        if (Number.isFinite(val?.outstanding)) map.set(customerId, val);
       }
     } else if (collectionData?.data) {
       for (const row of collectionData.data) {
@@ -42,6 +42,7 @@ export default function CustomersPage() {
     return map;
   }, [balancesData, collectionData]);
 
+  const incomplete = customers?.some((customer) => !balances.has(customer.id));
   const [search, setSearch] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
@@ -49,9 +50,7 @@ export default function CustomersPage() {
 
   const filtered =
     customers?.filter(
-      (c) =>
-        c.name.toLowerCase().includes(search.toLowerCase()) ||
-        c.phone.includes(search)
+      (c) => c.name.toLowerCase().includes(search.toLowerCase()) || c.phone.includes(search),
     ) ?? [];
 
   const handleEdit = (customer: Customer) => {
@@ -60,54 +59,66 @@ export default function CustomersPage() {
   };
 
   return (
-    <div className="flex flex-col gap-5 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto fade-up pb-40 lg:pb-8">
-      <CustomersHeader
-        total={customers?.length ?? 0}
-        onAdd={() => {
-          setEditingCustomer(null);
-          setDialogOpen(true);
-        }}
-      />
-
-      {/* Search row */}
-      <div className="flex gap-3">
-        <div className="flex-1">
-          <CustomerSearch value={search} onChange={setSearch} />
-        </div>
-      </div>
-
-      {/* Results count */}
-      {search && !isLoading && (
-        <p className="text-xs text-muted-foreground -mt-2">
-          {filtered.length} result{filtered.length !== 1 ? "s" : ""} for &ldquo;{search}&rdquo;
-        </p>
-      )}
-
-      {/* Grid, error state, or empty state */}
-      {isError ? (
-        <QueryErrorState
-          title="Could not load your customers"
-          message="The customer list did not load. Nothing has been changed."
-          onRetry={() => refetch()}
-        />
-      ) : filtered.length > 0 || isLoading ? (
-        <CustomerGrid
-          customers={filtered}
-          balances={balances}
-          isLoading={isLoading}
-          onEdit={handleEdit}
-          onDelete={setDeletingId}
-        />
-      ) : (
-        <EmptyCustomers
-          search={search}
+    <>
+      <div className="flex flex-col gap-5 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto fade-up pb-40 lg:pb-8">
+        <CustomersHeader
+          total={customers?.length ?? 0}
           onAdd={() => {
             setEditingCustomer(null);
             setDialogOpen(true);
           }}
         />
-      )}
 
+        {/* Search row */}
+        <div className="flex gap-3">
+          <div className="flex-1">
+            <CustomerSearch value={search} onChange={setSearch} />
+          </div>
+        </div>
+
+        {/* Results count */}
+        {search && !isLoading && (
+          <p className="text-xs text-muted-foreground -mt-2">
+            {filtered.length} result{filtered.length !== 1 ? "s" : ""} for &ldquo;{search}&rdquo;
+          </p>
+        )}
+
+        {(balanceQuery.isError || (incomplete && !balanceQuery.isLoading)) && (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm"
+          >
+            {balancesData && !incomplete ? "Some balances may be outdated." : "Some balances are unavailable."}
+            <Button variant="outline" className="min-h-11" onClick={() => balanceQuery.refetch()}>
+              Retry
+            </Button>
+          </div>
+        )}
+        {isError ? (
+          <QueryErrorState
+            title="Could not load your customers"
+            message="The customer list did not load. Nothing has been changed."
+            onRetry={() => refetch()}
+          />
+        ) : filtered.length > 0 || isLoading ? (
+          <CustomerGrid
+            customers={filtered}
+            balances={balances}
+            balancesLoading={balanceQuery.isLoading}
+            isLoading={isLoading}
+            onEdit={handleEdit}
+            onDelete={setDeletingId}
+          />
+        ) : (
+          <EmptyCustomers
+            search={search}
+            onAdd={() => {
+              setEditingCustomer(null);
+              setDialogOpen(true);
+            }}
+          />
+        )}
+      </div>
       {/* Mobile FAB — positioned above MobileBottomNav so bottom navigation remains reachable. */}
       <div className="lg:hidden fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] left-0 right-0 px-4 py-3 bg-background/90 backdrop-blur-xl border-t border-border z-30">
         <Button
@@ -133,15 +144,9 @@ export default function CustomersPage() {
       />
 
       <DeleteCustomerDialog
-        open={!!deletingId}
-        customerName={customers?.find((c) => c.id === deletingId)?.name ?? ""}
+        customer={customers?.find((c) => c.id === deletingId)}
         onClose={() => setDeletingId(null)}
-        onConfirm={() => {
-          if (!deletingId) return;
-          deleteCustomer.mutate(deletingId);
-          setDeletingId(null);
-        }}
       />
-    </div>
+    </>
   );
 }

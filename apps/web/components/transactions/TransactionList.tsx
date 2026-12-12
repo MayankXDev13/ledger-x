@@ -8,6 +8,7 @@ interface TransactionListProps {
   loading: boolean;
   transactions: (Transaction & { runningBalance?: number })[];
   hasActiveFilter?: boolean;
+  hasMore?: boolean;
   onClearFilters?: () => void;
   onEdit: (tx: Transaction) => void;
   onDelete: (id: string) => void;
@@ -18,6 +19,7 @@ export function TransactionList({
   loading,
   transactions,
   hasActiveFilter = false,
+  hasMore = false,
   onClearFilters,
   onEdit,
   onDelete,
@@ -45,10 +47,10 @@ export function TransactionList({
       return (
         <div className="flex flex-col items-center justify-center py-12 px-6 text-center">
           <p className="text-sm font-semibold text-foreground mb-1">
-            No matching transactions
+            {hasMore ? "No matches in loaded entries" : "No matching transactions"}
           </p>
           <p className="text-xs text-muted-foreground mb-4">
-            Try clearing your search or type filter to see all entries.
+            {hasMore ? "Load older entries to continue searching." : "Try clearing your search or type filter to see all entries."}
           </p>
           {onClearFilters && (
             <Button variant="outline" size="sm" onClick={onClearFilters}>

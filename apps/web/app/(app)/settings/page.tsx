@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,6 +28,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { AppearanceSettings } from "@/components/settings/AppearanceSettings";
 
+import { useCustomers } from "@/hooks/useCustomers";
 import { useAuth } from "@/hooks/useAuth";
 import { useSettings, useUpdateSettings } from "@/hooks/useSettings";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
@@ -94,6 +95,7 @@ export default function SettingsPage() {
 
   const upiEnabled = isFeatureEnabled(flags, "upi_collection");
   const collectionEnabled = isFeatureEnabled(flags, "collection");
+  const hasSamples = useCustomers().data?.some(customer => customer.isSample);
   const sampleDataEnabled = isFeatureEnabled(flags, "sample_data");
   const accountDeletionEnabled = isFeatureEnabled(flags, "account_deletion");
 
@@ -104,15 +106,11 @@ export default function SettingsPage() {
   const seedSampleData = useSeedSampleData();
   const removeSampleData = useRemoveSampleData();
 
-  const [upiId, setUpiId] = useState("");
-  const [payeeName, setPayeeName] = useState("");
+  const [upiDraft, setUpiId] = useState<string>();
+  const [payeeDraft, setPayeeName] = useState<string>();
   const [confirmText, setConfirmText] = useState("");
-
-  useEffect(() => {
-    if (!settings) return;
-    setUpiId(settings.upiId ?? "");
-    setPayeeName(settings.payeeName ?? "");
-  }, [settings]);
+  const upiId = upiDraft ?? settings?.upiId ?? "";
+  const payeeName = payeeDraft ?? settings?.payeeName ?? "";
 
   const upiError =
     upiId.trim() && !isValidUpiId(upiId.trim())
@@ -127,7 +125,11 @@ export default function SettingsPage() {
         payeeName: payeeName.trim() || null,
       },
       {
-        onSuccess: () => toast.success("UPI settings saved"),
+        onSuccess: () => {
+          setUpiId(undefined);
+          setPayeeName(undefined);
+          toast.success("UPI settings saved");
+        },
       },
     );
   };
@@ -184,31 +186,31 @@ export default function SettingsPage() {
       </div>
 
       <Tabs defaultValue="account" className="w-full space-y-6">
-        <TabsList className="bg-card border border-border/60 p-1 rounded-xl h-auto flex flex-wrap gap-1">
+        <TabsList className="grid w-full grid-cols-2 gap-1 rounded-xl border bg-card p-1 group-data-horizontal/tabs:h-auto md:grid-cols-4">
           <TabsTrigger
             value="account"
-            className="gap-2 px-4 py-2 text-xs font-semibold rounded-lg data-[state=active]:bg-primary/10 data-[state=active]:text-brand-text"
+            className="min-h-11 h-auto gap-1 whitespace-normal px-1 py-2 text-xs text-foreground font-semibold rounded-lg data-[state=active]:bg-primary/10 data-[state=active]:text-foreground"
           >
             <User className="w-3.5 h-3.5" />
             Account &amp; Profile
           </TabsTrigger>
           <TabsTrigger
             value="appearance"
-            className="gap-2 px-4 py-2 text-xs font-semibold rounded-lg data-[state=active]:bg-primary/10 data-[state=active]:text-brand-text"
+            className="min-h-11 h-auto gap-1 whitespace-normal px-1 py-2 text-xs text-foreground font-semibold rounded-lg data-[state=active]:bg-primary/10 data-[state=active]:text-foreground"
           >
             <Palette className="w-3.5 h-3.5" />
             Appearance
           </TabsTrigger>
           <TabsTrigger
             value="data"
-            className="gap-2 px-4 py-2 text-xs font-semibold rounded-lg data-[state=active]:bg-primary/10 data-[state=active]:text-brand-text"
+            className="min-h-11 h-auto gap-1 whitespace-normal px-1 py-2 text-xs text-foreground font-semibold rounded-lg data-[state=active]:bg-primary/10 data-[state=active]:text-foreground"
           >
             <Download className="w-3.5 h-3.5" />
             Data &amp; Export
           </TabsTrigger>
           <TabsTrigger
             value="security"
-            className="gap-2 px-4 py-2 text-xs font-semibold rounded-lg data-[state=active]:bg-primary/10 data-[state=active]:text-brand-text"
+            className="min-h-11 h-auto gap-1 whitespace-normal px-1 py-2 text-xs text-foreground font-semibold rounded-lg data-[state=active]:bg-primary/10 data-[state=active]:text-foreground"
           >
             <Shield className="w-3.5 h-3.5" />
             Security &amp; Danger
@@ -223,7 +225,7 @@ export default function SettingsPage() {
               <div className="flex items-center gap-4">
                 <Avatar className="w-14 h-14 border border-border">
                   <AvatarImage src={user?.image ?? undefined} alt={displayName} />
-                  <AvatarFallback className="bg-primary/10 text-primary font-bold text-base">
+                  <AvatarFallback className="bg-primary/10 text-foreground font-bold text-base">
                     {initials}
                   </AvatarFallback>
                 </Avatar>
@@ -275,6 +277,7 @@ export default function SettingsPage() {
                         autoComplete="off"
                         placeholder="yourname@okhdfcbank"
                         value={upiId}
+                        disabled={updateSettings.isPending}
                         onChange={(event) => setUpiId(event.target.value)}
                         aria-invalid={upiError ? true : undefined}
                         aria-describedby={upiError ? "upi-error" : undefined}
@@ -300,13 +303,14 @@ export default function SettingsPage() {
                         autoComplete="organization"
                         placeholder="Ramesh Kirana"
                         value={payeeName}
+                        disabled={updateSettings.isPending}
                         onChange={(event) => setPayeeName(event.target.value)}
                         className="h-10 bg-muted/20 border-border/50"
                       />
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       type="submit"
                       disabled={updateSettings.isPending || !!upiError}
@@ -373,46 +377,46 @@ export default function SettingsPage() {
               </Button>
               <Button
                 variant="outline"
-                className="justify-start gap-2 h-11 border-border/60 sm:col-span-2 hover:bg-muted/40"
+                className="justify-start text-left whitespace-normal gap-2 h-auto min-h-11 py-2 border-border/60 sm:col-span-2 hover:bg-muted/40"
                 onClick={() => downloadArchive.mutate()}
                 disabled={downloadArchive.isPending}
               >
                 <FileJson className="w-4 h-4 text-primary" />
-                Full account archive (JSON, includes soft-deleted rows)
+                Full account archive (JSON, includes deleted records)
               </Button>
             </div>
           </Section>
 
-          {/* Sample Data Controls (gated behind feature flag) */}
-          {sampleDataEnabled && (
+          {/* Keep cleanup available after sample creation is disabled. */}
+          {(sampleDataEnabled || hasSamples) && (
             <Section
               icon={Database}
               title="Sample Data"
-              description="Populate your ledger with demonstration customers and entries for testing, or clean them up."
+              description="Examples count toward your totals and collection list until removed. Exports exclude them."
             >
               <div className="flex flex-wrap gap-3">
-                <Button
+                {sampleDataEnabled && hasSamples === false && <Button
                   variant="outline"
                   onClick={() => seedSampleData.mutate()}
                   disabled={seedSampleData.isPending}
-                  className="h-10 text-xs border-border/60"
+                  className="min-h-11 text-xs border-border/60"
                 >
                   {seedSampleData.isPending && (
                     <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
                   )}
                   Load sample data
-                </Button>
-                <Button
+                </Button>}
+                {hasSamples && <Button
                   variant="outline"
                   onClick={() => removeSampleData.mutate()}
                   disabled={removeSampleData.isPending}
-                  className="h-10 text-xs border-border/60 text-destructive hover:bg-destructive/10"
+                  className="min-h-11 text-xs border-border/60 text-destructive hover:bg-destructive/10"
                 >
                   {removeSampleData.isPending && (
                     <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
                   )}
                   Remove sample data
-                </Button>
+                </Button>}
               </div>
             </Section>
           )}

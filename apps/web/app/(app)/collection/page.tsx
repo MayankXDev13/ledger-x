@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Copy,
   HandCoins,
   Info,
-  Loader2,
   Phone,
   QrCode,
   Check,
@@ -30,6 +29,7 @@ import { cn } from "@/lib/utils";
 import { TOTAL_OUTSTANDING_LABEL, oldestUnpaidLabel } from "@/lib/labels";
 import { balanceTone } from "@/lib/money";
 
+import { useCustomers } from "@/hooks/useCustomers";
 import { useCollection } from "@/hooks/useCollection";
 import { QueryErrorState } from "@/components/QueryErrorState";
 import { useSettings } from "@/hooks/useSettings";
@@ -71,10 +71,12 @@ export default function CollectionPage() {
   const upiEnabled = isFeatureEnabled(flags, "upi_collection");
   // The collection route is unavailable while the flag is off, so the query
   // is not fired at all.
-  const { data, isLoading, isError, refetch } = useCollection(
+  const { data, isLoading, isError: failed, refetch } = useCollection(
     sort,
     collectionEnabled,
   );
+  const isError = failed || (!isLoading && !data);
+  const hasSamples = useCustomers().data?.some(customer => customer.isSample);
   const { data: settings } = useSettings();
   const { user } = useAuth();
   const router = useRouter();
@@ -85,7 +87,7 @@ export default function CollectionPage() {
     if (!collectionEnabled) router.replace("/dashboard");
   }, [collectionEnabled, router]);
 
-  const [qrRow, setQrRow] = useState<CollectionRow | null>(null);
+  const [qrId, setQrId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const payeeName =
@@ -131,7 +133,10 @@ export default function CollectionPage() {
     ageDays: null,
   };
 
-  const totalCount = useMemo(() => rows.length, [rows]);
+  const qrRow = upiEnabled && upiId && !isError
+    ? qrId === GENERIC_UPI_ID ? genericRow : rows.find(row => row.customerId === qrId)
+    : undefined;
+  const totalCount = rows.length;
 
   if (!collectionEnabled) return null;
 
@@ -163,27 +168,25 @@ export default function CollectionPage() {
               Collection
             </h1>
             <p className="text-xs text-muted-foreground">
-              {totalCount} customer{totalCount === 1 ? "" : "s"} with an
-              outstanding balance
+              {isError ? "Balances unavailable" : isLoading ? "Loading balances…" : `${totalCount} customer${totalCount === 1 ? "" : "s"} with an outstanding balance`}
             </p>
           </div>
         </div>
 
         <div
-          role="tablist"
+          role="group"
           aria-label="Sort outstanding balances"
           className="flex items-center gap-5 border-b border-border/60"
         >
           <button
             type="button"
-            role="tab"
-            aria-selected={sort === "amount"}
+            aria-pressed={sort === "amount"}
             onClick={() => setSort("amount")}
             className={cn(
-              "-mb-px border-b-2 px-0.5 pb-2 pt-1 text-xs font-semibold transition-colors",
+              "min-h-11 -mb-px border-b-2 px-0.5 pb-2 pt-1 text-xs font-semibold transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               sort === "amount"
-                ? "border-primary text-primary"
+                ? "border-primary text-brand-text"
                 : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
@@ -191,14 +194,13 @@ export default function CollectionPage() {
           </button>
           <button
             type="button"
-            role="tab"
-            aria-selected={sort === "age"}
+            aria-pressed={sort === "age"}
             onClick={() => setSort("age")}
             className={cn(
-              "-mb-px border-b-2 px-0.5 pb-2 pt-1 text-xs font-semibold transition-colors",
+              "min-h-11 -mb-px border-b-2 px-0.5 pb-2 pt-1 text-xs font-semibold transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               sort === "age"
-                ? "border-primary text-primary"
+                ? "border-primary text-brand-text"
                 : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
@@ -216,18 +218,18 @@ export default function CollectionPage() {
                 {TOTAL_OUTSTANDING_LABEL}
               </p>
               <p className="text-2xl font-bold text-foreground tabular-nums mt-0.5">
-                {isLoading ? "—" : formatCurrency(total)}
+                {isLoading || isError ? "—" : formatCurrency(total)}
               </p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Outstanding across active customers
+                {hasSamples ? "Includes sample balances · Remove in Settings" : "Outstanding across active customers"}
               </p>
             </div>
 
             {upiEnabled ? (
               upiId ? (
-                <div className="flex w-full items-center gap-2 min-w-0 sm:w-auto">
+                <div className="flex flex-wrap w-full items-center gap-2 min-w-0 sm:w-auto sm:max-w-[60%]">
                   <span
-                    className="flex-1 min-w-0 truncate text-xs font-semibold text-foreground"
+                    className="basis-full sm:basis-auto min-w-0 break-all text-xs font-semibold text-foreground"
                     title={upiId}
                   >
                     {upiId}
@@ -235,8 +237,8 @@ export default function CollectionPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="shrink-0 gap-1.5 h-8 text-xs border-border/60"
-                    disabled={!upiId}
+                    className="shrink-0 gap-1.5 h-11 sm:h-9 text-xs border-border/60"
+                    disabled={!upiId || isError}
                     onClick={() => copyLink(genericRow)}
                     title="Copy a UPI collection link"
                   >
@@ -250,9 +252,9 @@ export default function CollectionPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="shrink-0 gap-1.5 h-8 text-xs border-border/60"
-                    disabled={!upiId}
-                    onClick={() => setQrRow(genericRow)}
+                    className="shrink-0 gap-1.5 h-11 sm:h-9 text-xs border-border/60"
+                    disabled={!upiId || isError}
+                    onClick={() => setQrId(GENERIC_UPI_ID)}
                     title="Show a UPI QR code"
                   >
                     <QrCode className="w-3.5 h-3.5" />
@@ -264,7 +266,7 @@ export default function CollectionPage() {
                   asChild
                   size="sm"
                   variant="outline"
-                  className="gap-1.5 h-8 text-xs border-border/60"
+                  className="gap-1.5 h-11 sm:h-9 text-xs border-border/60"
                 >
                   <Link href="/settings">
                     <Settings className="w-3.5 h-3.5" />
@@ -318,7 +320,7 @@ export default function CollectionPage() {
                 Nothing to collect
               </h3>
               <p className="text-xs text-muted-foreground max-w-[260px] leading-relaxed mb-5">
-                Every customer is settled. Add a customer and record a credit to
+                No customer currently owes you money. Add a customer and record a credit to
                 see outstanding balances here.
               </p>
               <Link href="/customers">
@@ -327,7 +329,7 @@ export default function CollectionPage() {
                   className="gap-2 bg-gradient-brand text-primary-foreground font-semibold text-xs"
                 >
                   <UserPlus className="w-3.5 h-3.5" />
-                  Add a customer
+                  Browse customers
                 </Button>
               </Link>
             </div>
@@ -339,7 +341,7 @@ export default function CollectionPage() {
                   className="flex flex-col sm:flex-row sm:items-center gap-3 px-5 py-4"
                 >
                   <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-sm shrink-0">
+                    <div className="w-9 h-9 rounded-lg bg-primary/10 text-foreground flex items-center justify-center font-bold text-sm shrink-0">
                       {row.name.charAt(0).toUpperCase()}
                     </div>
                     <div className="min-w-0">
@@ -378,8 +380,9 @@ export default function CollectionPage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="gap-1.5 h-8 text-xs border-border/60"
-                          disabled={!upiId}
+                          className="gap-1.5 h-11 sm:h-9 text-xs border-border/60"
+                          disabled={!upiId || isError}
+                          aria-label={`Copy link for ${row.name}, ${row.phone}`}
                           onClick={() => copyLink(row)}
                           title={
                             upiId
@@ -397,9 +400,10 @@ export default function CollectionPage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="gap-1.5 h-8 text-xs border-border/60"
-                          disabled={!upiId}
-                          onClick={() => setQrRow(row)}
+                          className="gap-1.5 h-11 sm:h-9 text-xs border-border/60"
+                          disabled={!upiId || isError}
+                          aria-label={`QR for ${row.name}, ${row.phone}`}
+                          onClick={() => setQrId(row.customerId)}
                           title={
                             upiId
                               ? "Show a QR code for this balance"
@@ -430,13 +434,13 @@ export default function CollectionPage() {
         </p>
       )}
 
-      <Dialog open={!!qrRow} onOpenChange={(open) => !open && setQrRow(null)}>
+      <Dialog open={!!qrRow} onOpenChange={(open) => !open && setQrId(null)}>
         <DialogContent className="sm:max-w-sm border-border/60 bg-card">
           <DialogHeader>
             <DialogTitle className="text-base font-bold">
               {qrRow?.customerId === GENERIC_UPI_ID
                 ? "Collect via UPI"
-                : `Collect from ${qrRow?.name}`}
+                : `Collect from ${qrRow?.name} · ${qrRow?.phone.slice(-4)}`}
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
               {qrRow?.customerId === GENERIC_UPI_ID ? (

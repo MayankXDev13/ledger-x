@@ -159,7 +159,7 @@ export function AppSidebar() {
       >
         {/* Section label */}
         {!collapsed && (
-          <p className="text-xs font-semibold uppercase tracking-widest text-sidebar-foreground/40 px-2 pb-1 pt-1">
+          <p className="text-xs font-semibold uppercase tracking-widest text-sidebar-foreground/75 px-2 pb-1 pt-1">
             Main
           </p>
         )}
@@ -179,8 +179,8 @@ export function AppSidebar() {
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     collapsed && "justify-center px-0",
                     active
-                      ? "bg-primary/10 text-brand-text"
-                      : "text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+                      ? "bg-primary/10 text-sidebar-foreground font-semibold"
+                      : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground",
                   )}
                   aria-current={active ? "page" : undefined}
                 >
@@ -206,7 +206,7 @@ export function AppSidebar() {
                           className={cn(
                             "text-xs px-1.5 py-0 h-4 font-semibold",
                             active
-                              ? "bg-primary/20 text-brand-text border-primary/30"
+                              ? "bg-primary/15 text-sidebar-foreground border-primary/30"
                               : "bg-muted text-muted-foreground border-border",
                           )}
                           variant="outline"
@@ -244,7 +244,6 @@ export function AppSidebar() {
             <button
               type="button"
               onClick={() => setIdentityOpen((open) => !open)}
-              aria-label="Account details"
               aria-expanded={identityOpen}
               className={cn(
                 "flex items-center gap-2.5 w-full px-2 py-2 rounded-lg hover:bg-sidebar-accent transition-all group text-left",
@@ -253,7 +252,7 @@ export function AppSidebar() {
               )}
             >
               <Avatar className="w-7 h-7 shrink-0 border border-primary/30">
-                {user?.image && <AvatarImage src={user.image} alt={firstName} />}
+                {user?.image && <AvatarImage src={user.image} alt="" />}
                 <AvatarFallback className="bg-gradient-brand text-primary-foreground text-xs font-bold">
                   {initials}
                 </AvatarFallback>
@@ -263,6 +262,7 @@ export function AppSidebar() {
                   {firstName}
                 </span>
               )}
+              <span className="sr-only">{collapsed ? `${firstName}, ` : " "}account details</span>
             </button>
           </HoverCardTrigger>
           <HoverCardContent

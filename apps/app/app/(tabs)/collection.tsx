@@ -19,7 +19,8 @@ import * as Sharing from "expo-sharing";
 import * as Print from "expo-print";
 import * as FileSystem from "expo-file-system/legacy";
 import { useCollection } from "@/hooks/useCollection";
-import { useCustomers } from "@/hooks/useCustomers";
+import { collectionRows, projectBalances } from "@/lib/balance-projection";
+import { useCustomerBalances, useCustomers } from "@/hooks/useCustomers";
 import { useRefreshOnFocus } from "@/hooks/useRefreshOnFocus";
 import { useFeatureFlags } from "@/lib/feature-flags-provider";
 import { useSettings } from "@/hooks/useSettings";
@@ -31,7 +32,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { Button } from "@/components/Button";
 import { AgingStrip } from "@/components/AgingStrip";
 import { formatCurrency } from "@/types/database";
-import type { CollectionRow, Customer } from "@/lib/api";
+import type { CollectionRow } from "@/lib/api";
 import { useAppearance } from "@/lib/appearance-provider";
 import { pressFeedbackStyle } from "@/lib/press-feedback";
 import { announce } from "@/lib/announce";
@@ -64,15 +65,20 @@ export default function CollectionScreen() {
   const upiEnabled = isEnabled("upi_collection");
   const collectionQuery = useCollection(sort, collectionEnabled);
   const data = collectionQuery.data ?? null;
+  const balancesQuery = useCustomerBalances(collectionEnabled);
+  const directoryQuery = useCustomers(collectionEnabled);
   const loading = collectionQuery.isLoading;
   const error = collectionQuery.error
     ? collectionQuery.error instanceof Error
       ? collectionQuery.error.message
       : "Failed to load"
     : null;
+  const { refetch: refetchDirectory } = directoryQuery;
+  const { refetch: refetchBalances } = balancesQuery;
+  const { refetch: refetchCollection } = collectionQuery;
   const refresh = useCallback(async () => {
-    await collectionQuery.refetch();
-  }, [collectionQuery.refetch]);
+    await Promise.all([refetchCollection(), refetchBalances(), refetchDirectory()]);
+  }, [refetchCollection, refetchBalances, refetchDirectory]);
 
   useRefreshOnFocus(
     useCallback(() => {
@@ -81,22 +87,12 @@ export default function CollectionScreen() {
     }, [collectionEnabled, refresh]),
   );
 
-  const { pendingCustomers, queuedEntries } = useOfflineQueue();
+  const { pendingCustomers, queuedEntries, syncing } = useOfflineQueue();
   const { settings } = useSettings();
   const { session } = useAuth();
-  const [qrRow, setQrRow] = useState<CollectionRow | null>(null);
+  const [qrId, setQrId] = useState<string | null>(null);
   const [busy, setBusy] = useState<BusyAction>(null);
   const qrRef = useRef<any>(null);
-
-  // A queued credit can turn a customer the server does not list into a
-  // debtor. Their name and phone come from the customer list, which is only
-  // fetched while a queued entry needs it.
-  const needsDirectory = queuedEntries.some((entry) => entry.pending);
-  const directoryQuery = useCustomers(needsDirectory);
-  const directory = useMemo<Map<string, Customer>>(
-    () => new Map((directoryQuery.data ?? []).map((row) => [row.id, row])),
-    [directoryQuery.data],
-  );
 
   const payeeName =
     settings?.payeeName?.trim() || session?.user.email.split("@")[0] || "Ledger-X";
@@ -224,68 +220,18 @@ export default function CollectionScreen() {
     }
   };
 
-  /**
-   * Customers created offline are queued locally, so they are merged into the
-   * collection list with the balance recorded against them. Once they sync,
-   * the server list contains them and the queue drops them.
-   *
-   * A queued credit for a customer the server already knows changes what they
-   * owe, so its effect is added to the server's outstanding balance and the
-   * row is marked as pending.
-   */
-  const rows = useMemo<CollectionRow[]>(() => {
-    const serverRows = data?.data ?? [];
-
-    // What each customer owes from the writes the server has not taken yet.
-    const queuedByCustomer = new Map<string, number>();
-    for (const entry of queuedEntries) {
-      if (!entry.pending) continue;
-      queuedByCustomer.set(
-        entry.customerId,
-        (queuedByCustomer.get(entry.customerId) ?? 0) +
-          (entry.type === "credit" ? entry.amount : -entry.amount),
-      );
-    }
-
-    const pendingRows: CollectionRow[] = pendingCustomers.map((customer) => ({
-      customerId: customer.id,
-      name: customer.name,
-      phone: customer.phone,
-      outstanding: queuedByCustomer.get(customer.id) ?? 0,
-      oldestUnpaidCreditAt: null,
-      ageDays: null,
-      pending: true,
-    }));
-
-    const serverIds = new Set(serverRows.map((row) => row.customerId));
-    const mergedRows: CollectionRow[] = serverRows.map((row) => {
-      const delta = queuedByCustomer.get(row.customerId);
-      if (!delta) return row;
-      return { ...row, outstanding: row.outstanding + delta, pending: true };
-    });
-
-    // A queued credit can turn a customer the server does not list into a
-    // debtor, so their row is added from the customer directory.
-    const queuedOnlyRows: CollectionRow[] = [];
-    for (const [customerId, delta] of queuedByCustomer.entries()) {
-      if (serverIds.has(customerId)) continue;
-      if (pendingCustomers.some((customer) => customer.id === customerId)) continue;
-      const customer = directory.get(customerId);
-      queuedOnlyRows.push({
-        customerId,
-        name: customer?.name ?? "Pending customer",
-        phone: customer?.phone ?? "",
-        outstanding: delta,
-        oldestUnpaidCreditAt: null,
-        ageDays: null,
-        pending: true,
-      });
-    }
-
-    return [...pendingRows, ...queuedOnlyRows, ...mergedRows].filter(
-      (row) => row.outstanding > 0,
-    );
-  }, [data, pendingCustomers, queuedEntries, directory]);
+  const projection = useMemo(
+    () => projectBalances(balancesQuery.data, pendingCustomers, queuedEntries),
+    [balancesQuery.data, pendingCustomers, queuedEntries],
+  );
+  const rows = useMemo(
+    () => collectionRows(data?.data ?? [], projection, [...pendingCustomers, ...(directoryQuery.data ?? [])], sort),
+    [data, projection, pendingCustomers, directoryQuery.data, sort],
+  );
+  const needsSync = (!data && !loading) || projection.unknown.size > 0 ||
+    (projection.pending.size > 0 && !directoryQuery.data && !directoryQuery.isLoading);
+  const qrBlocked = syncing || collectionQuery.isError || balancesQuery.isError;
+  const qrRow = !qrBlocked && upiEnabled && upiId ? rows.find(row => row.customerId === qrId) : undefined;
 
   const renderItem = ({ item }: { item: CollectionRow }) => {
     const ageTone =
@@ -301,7 +247,7 @@ export default function CollectionScreen() {
               style={pressFeedbackStyle()}
               className="min-h-[44px] justify-center active:opacity-70"
               accessibilityRole="button"
-              accessibilityLabel={`Open ${item.name}, ${formatCurrency(item.outstanding)} outstanding`}
+              accessibilityLabel={`Open ${item.name}, ${item.phone}, ${formatCurrency(item.outstanding)} outstanding`}
             >
               <Text
                 className="font-mukta-semibold text-[15px] text-ink"
@@ -312,11 +258,11 @@ export default function CollectionScreen() {
             </Pressable>
           </Link>
           <Text className={`font-mukta text-[12px] ${ageTone}`}>
-            {item.pending ? "Pending · " : ""}Oldest unpaid: {ageLabel(item.ageDays)}
+            •••• {item.phone.slice(-4)} · {item.pending ? "Pending sync" : `Oldest unpaid: ${ageLabel(item.ageDays)}`}
           </Text>
         </View>
         <View className="w-[88px] items-end">
-          <MoneyText value={item.outstanding} numberOfLines={1} />
+          <MoneyText value={item.outstanding} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} />
           <AgingStrip
             mode="bucket"
             ageDays={item.ageDays}
@@ -327,7 +273,7 @@ export default function CollectionScreen() {
         <Pressable
           onPress={() => {
             if (!requireUpi()) return;
-            setQrRow(item);
+            setQrId(item.customerId);
             announce(
               `Collection code opened for ${item.name}, ${formatCurrency(item.outstanding)} outstanding`,
             );
@@ -336,7 +282,9 @@ export default function CollectionScreen() {
             upiId ? "border-line bg-surface-raised" : "border-line bg-transparent"
           }`}
           accessibilityRole="button"
-          accessibilityLabel={`Collect from ${item.name} via UPI`}
+          disabled={qrBlocked}
+          accessibilityState={{ disabled: qrBlocked }}
+          accessibilityLabel={`Collect from ${item.name}, ${item.phone} via UPI`}
           accessibilityHint={
             upiId
               ? "Opens a QR code for this balance"
@@ -379,6 +327,12 @@ export default function CollectionScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + 28 }}
         ListHeaderComponent={
           <View className="gap-5 px-5 pb-2">
+            {directoryQuery.data?.some(c => c.isSample) && (
+              <Text className="text-ink-muted">Includes sample balances · Remove in Profile</Text>
+            )}
+            {(needsSync || qrBlocked) && (
+              <Button title={syncing ? "Syncing balances…" : "Balance needs sync · Retry"} disabled={syncing} onPress={refresh} />
+            )}
             {upiEnabled ? (
             <View className="rounded-2xl border border-brand-primary/30 bg-surface p-5">
               <View className="mb-4 h-[2px] w-10 rounded-full bg-brand-primary" />
@@ -525,7 +479,7 @@ export default function CollectionScreen() {
                 onRetry={refresh}
               />
             </View>
-          ) : !loading ? (
+          ) : !loading && !needsSync && !qrBlocked ? (
             <View className="items-center px-10 py-10">
               <Ionicons name="checkmark-circle-outline" size={38} color={colors.inkFaint} />
               <Text className="mt-3 font-mukta-semibold text-[17px] text-ink">
@@ -558,12 +512,12 @@ export default function CollectionScreen() {
         visible={!!qrRow}
         transparent
         animationType="fade"
-        onRequestClose={() => setQrRow(null)}
+        onRequestClose={() => setQrId(null)}
       >
         <View style={themeVars} className="flex-1 items-center justify-center bg-black/75 px-8">
           <View className="w-full items-center rounded-2xl border border-line bg-surface p-6">
             <Text className="font-mukta-bold text-[18px] text-ink">
-              Collect from {qrRow?.name}
+              Collect from {qrRow?.name} · {qrRow?.phone.slice(-4)}
             </Text>
             <Text className="mt-1 text-center font-mukta text-[12px] text-ink-muted">
               Scan with any UPI app to pay{" "}
@@ -581,7 +535,7 @@ export default function CollectionScreen() {
               title="Close"
               variant="secondary"
               className="mt-5 w-full"
-              onPress={() => setQrRow(null)}
+              onPress={() => setQrId(null)}
             />
           </View>
         </View>

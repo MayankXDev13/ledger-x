@@ -1,3 +1,5 @@
+import * as Sharing from "expo-sharing";
+import * as FileSystem from "expo-file-system/legacy";
 import { StatusBar } from "expo-status-bar";
 import {
   StyleSheet,
@@ -20,6 +22,10 @@ import {
   useUpdateCustomer,
 } from "@/hooks/useCustomers";
 import { DeleteConfirmationDialog } from "@/components/DeleteConfirmationDialog";
+import { useCustomerTransactions } from "@/hooks/useTransactions";
+import { useOfflineQueue } from "@/hooks/useOfflineQueue";
+import { exportsApi } from "@/lib/api";
+import { formatCurrency } from "@/types/database";
 import { colors } from "@/lib/theme";
 import { announce } from "@/lib/announce";
 
@@ -28,6 +34,7 @@ export default function EditCustomerScreen() {
   const insets = useSafeAreaInsets();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [exporting, setExporting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -39,6 +46,34 @@ export default function EditCustomerScreen() {
   const deleteCustomerMutation = useDeleteCustomer();
 
   const loading = customerQuery.isLoading;
+  const customer = customerQuery.data;
+  const ledger = useCustomerTransactions(id, { pageSize: 1 });
+  const totals = ledger.data;
+  const balance = totals ? totals.totalCredit - totals.totalDebit : null;
+  const { queuedEntries } = useOfflineQueue();
+  const pending = queuedEntries.some((entry) => entry.customerId === id);
+  const canDelete = customer && !pending && !saving && !exporting && !ledger.isLoading &&
+    !deleteCustomerMutation.isPending;
+
+  const shareEntries = async () => {
+    if (!customer || exporting || pending) return;
+    setExporting(true);
+    setError(null);
+    try {
+      if (!FileSystem.cacheDirectory || !(await Sharing.isAvailableAsync())) {
+        setError("File sharing is unavailable on this device.");
+        return;
+      }
+      const csv = await exportsApi.transactionsCsv(customer.id);
+      const uri = `${FileSystem.cacheDirectory}customer-transactions-${Date.now()}.csv`;
+      await FileSystem.writeAsStringAsync(uri, csv);
+      await Sharing.shareAsync(uri, { mimeType: "text/csv", dialogTitle: "Export entries" });
+    } catch {
+      setError("Could not export entries. Check your connection and retry.");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   useEffect(() => {
     if (customerQuery.data) {
@@ -99,7 +134,7 @@ export default function EditCustomerScreen() {
   };
 
   const handleDeleteCustomer = async () => {
-    if (!id) return;
+    if (!id || !canDelete) return;
     setShowDeleteConfirm(false);
     try {
       await deleteCustomerMutation.mutateAsync(id);
@@ -203,16 +238,29 @@ export default function EditCustomerScreen() {
           </View>
 
           <View style={styles.deleteSection}>
+            {customer && !customer.isSample && !pending && (
+              <Pressable
+                accessibilityRole="button"
+                style={styles.button}
+                onPress={shareEntries}
+                disabled={exporting || deleteCustomerMutation.isPending}
+              >
+                <Text style={{ color: colors.ink }}>
+                  {exporting ? "Exporting…" : "Export entries before deleting"}
+                </Text>
+              </Pressable>
+            )}
             <Pressable
             accessibilityRole="button"
-              style={styles.deleteButton}
+              disabled={!canDelete}
+              style={[styles.deleteButton, !canDelete && styles.buttonDisabled]}
               onPress={() => setShowDeleteConfirm(true)}
             >
               <Ionicons name="trash-outline" size={20} color={colors.dangerText} />
               <Text style={styles.deleteButtonText}>Delete Customer</Text>
             </Pressable>
             <Text style={styles.deleteWarning}>
-              This will delete all transactions and remove this customer.
+              {pending ? "Sync pending entries before deleting." : "Removes this customer and their entries from your active ledger and CSV exports."}
             </Text>
           </View>
         </View>
@@ -220,8 +268,8 @@ export default function EditCustomerScreen() {
 
       <DeleteConfirmationDialog
         visible={showDeleteConfirm}
-        title="Delete Customer?"
-        message="This will permanently delete this customer and all their transactions. This action cannot be undone."
+        title="Remove customer?"
+        message={`${customer?.name} · ${customer?.phone}\n${balance == null || !Number.isFinite(balance) || ledger.isError ? "Balance unavailable" : `${totals?.total} ${totals?.total === 1 ? "entry" : "entries"} · ${formatCurrency(Math.abs(balance))} ${balance < 0 ? "advance" : "due"}`}\nRemove this customer and all their entries from your active ledger? This changes your totals. You can’t undo this in the app.`}
         confirmText="Delete"
         onConfirm={handleDeleteCustomer}
         onCancel={() => setShowDeleteConfirm(false)}
