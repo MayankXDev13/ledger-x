@@ -90,7 +90,7 @@ jobs:
             if echo "$CHANGED" | grep -qE '^apps/api/'; then
               DEPLOY_API=true
             fi
-            if echo "$CHANGED" | grep -qE '^apps/web/'; then
+            if echo "$CHANGED" | grep -qE '^(apps/web/|packages/ledger-cache/)'; then
               DEPLOY_WEB=true
             fi
           fi

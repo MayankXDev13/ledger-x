@@ -9,12 +9,8 @@ import { statementKeys } from "./useStatement";
 import { transactionKeys } from "./useTransactions";
 import { formatApiError } from "@/lib/api-error";
 
-export const customerKeys = {
-  all: ["customers"] as const,
-  lists: () => [...customerKeys.all, "list"] as const,
-  balances: () => [...customerKeys.all, "balances"] as const,
-  detail: (id: string) => [...customerKeys.all, "detail", id] as const,
-};
+import { customerKeys } from "@ledger-x/ledger-cache/keys";
+export { customerKeys };
 
 /**
  * Keep customer balances in sync with writes from other tabs or devices on the

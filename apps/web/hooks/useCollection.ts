@@ -3,11 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { collectionApi } from "@/lib/api";
 
-export const collectionKeys = {
-  all: ["collection"] as const,
-  list: (sort: "amount" | "age") =>
-    [...collectionKeys.all, "list", sort] as const,
-};
+import { collectionKeys } from "@ledger-x/ledger-cache/keys";
+export { collectionKeys };
 
 export function useCollection(
   sort: "amount" | "age" = "amount",

@@ -1,3 +1,7 @@
+import { and, eq, isNull } from "drizzle-orm";
+import { customers, transactions } from "../db/schema";
+import type { Db } from "../db";
+
 export type LedgerEntry = {
   customerId: string;
   amount: number;
@@ -49,7 +53,10 @@ export function computeReceivables(
 
     if (entry.type === "credit") {
       acc.totalCredit += entry.amount;
-      acc.credits.push({ amount: entry.amount, createdAt: toDate(entry.createdAt) });
+      acc.credits.push({
+        amount: entry.amount,
+        createdAt: toDate(entry.createdAt),
+      });
     } else {
       acc.totalDebit += entry.amount;
     }
@@ -81,9 +88,7 @@ export function computeReceivables(
     const ageDays = oldestUnpaidCreditAt
       ? Math.max(
           0,
-          Math.floor(
-            (now.getTime() - oldestUnpaidCreditAt.getTime()) / DAY_MS,
-          ),
+          Math.floor((now.getTime() - oldestUnpaidCreditAt.getTime()) / DAY_MS),
         )
       : null;
 
@@ -123,4 +128,126 @@ export function agingBuckets(
   }
 
   return buckets;
+}
+
+const TOP_DEBTORS_LIMIT = 10;
+
+function monthKey(date: Date): string {
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+function monthlyTrend(activeEntries: LedgerEntry[], now: Date) {
+  const keys: string[] = [];
+  for (let offset = 11; offset >= 0; offset -= 1) {
+    keys.push(
+      monthKey(
+        new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - offset, 1)),
+      ),
+    );
+  }
+
+  const trend = keys.map((month) => ({ month, credit: 0, debit: 0 }));
+  const monthIndex = new Map(keys.map((key, index) => [key, index]));
+
+  for (const entry of activeEntries) {
+    const index = monthIndex.get(monthKey(new Date(entry.createdAt)));
+    if (index === undefined) continue;
+
+    if (entry.type === "credit") trend[index].credit += entry.amount;
+    else trend[index].debit += entry.amount;
+  }
+
+  return trend;
+}
+
+// The balance map includes settled and overpaid customers. Collection and
+// debtor rankings use the same positive subset, while trends use all entries.
+export async function readReceivables(
+  db: Db,
+  userId: string,
+  now = new Date(),
+) {
+  const active = and(eq(customers.userId, userId), isNull(customers.deletedAt));
+  const [people, entries] = await db.transaction(
+    async (tx) => {
+      const people = await tx
+        .select({
+          id: customers.id,
+          name: customers.name,
+          phone: customers.phone,
+        })
+        .from(customers)
+        .where(active);
+      const entries = await tx
+        .select({
+          customerId: transactions.customerId,
+          amount: transactions.amount,
+          type: transactions.type,
+          createdAt: transactions.createdAt,
+        })
+        .from(transactions)
+        .innerJoin(customers, eq(transactions.customerId, customers.id))
+        .where(
+          and(
+            active,
+            eq(transactions.userId, userId),
+            isNull(transactions.deletedAt),
+          ),
+        );
+      return [people, entries] as const;
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
+
+  const byCustomer = computeReceivables(entries, now);
+  const rows = people.map(({ id: customerId, name, phone }) => {
+    const r = byCustomer.get(customerId);
+    return {
+      customerId,
+      name,
+      phone,
+      outstanding: r?.balance ?? 0,
+      ageDays: r?.ageDays ?? null,
+      oldestUnpaidCreditAt: r?.oldestUnpaidCreditAt ?? null,
+    };
+  });
+  const positive = rows.filter((row) => row.outstanding > 0);
+  const totalReceivables = positive.reduce(
+    (sum, row) => sum + row.outstanding,
+    0,
+  );
+  function sorted(sort: "age" | "amount") {
+    return [...positive].sort((a, b) =>
+      sort === "age"
+        ? (b.ageDays ?? 0) - (a.ageDays ?? 0)
+        : b.outstanding - a.outstanding,
+    );
+  }
+  return {
+    balances: () =>
+      Object.fromEntries(
+        rows.map(({ customerId, outstanding, ageDays }) => [
+          customerId,
+          { outstanding, ageDays },
+        ]),
+      ),
+    collection: (sort: "age" | "amount") => ({
+      data: sorted(sort),
+      totalReceivables,
+      sort,
+    }),
+    analytics: () => ({
+      trend: monthlyTrend(entries, now),
+      topDebtors: sorted("amount")
+        .slice(0, TOP_DEBTORS_LIMIT)
+        .map(({ customerId, name, outstanding, ageDays }) => ({
+          customerId,
+          name,
+          outstanding,
+          ageDays,
+        })),
+      aging: agingBuckets(byCustomer.values()),
+      totalReceivables,
+    }),
+  };
 }

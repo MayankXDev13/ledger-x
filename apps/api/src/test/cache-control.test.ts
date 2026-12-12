@@ -5,9 +5,7 @@ describe("authenticated ledger GET Cache-Control", () => {
   it("sets Cache-Control: no-store on customer transactions GET", async () => {
     const db = new FakeDb();
     db.queueSelect();
-    db.queueSelect({ total: 0 });
-    db.queueSelect({ totalCredit: 0, totalDebit: 0 });
-    db.queueSelect({ totalAmount: 0 });
+    db.queueSelect({ total: 0, totalCredit: 0, totalDebit: 0 });
 
     const app = makeTestApp({ withDb: fakeWithDb(db) });
     const res = await requestApp(

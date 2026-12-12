@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { and, desc, eq, getTableColumns, gte, isNull, sql } from "drizzle-orm";
 import { customers, transactions } from "../db/schema";
-import { agingBuckets, computeReceivables } from "../lib/receivables";
+import { readReceivables } from "../lib/receivables";
 import type { AppEnv } from "../types/hono";
 
 const dashboardApp = new Hono<AppEnv>();
@@ -13,8 +13,8 @@ dashboardApp.get("/metrics", async (ctx) => {
 
   const metrics = await withDb(ctx, async (db) => {
     const startOfMonth = new Date();
-    startOfMonth.setDate(1);
-    startOfMonth.setHours(0, 0, 0, 0);
+    startOfMonth.setUTCDate(1);
+    startOfMonth.setUTCHours(0, 0, 0, 0);
 
     const [customerResult, balanceResult, monthlyResult] = await Promise.all([
       db
@@ -22,9 +22,7 @@ dashboardApp.get("/metrics", async (ctx) => {
           count: sql<number>`count(*)`,
         })
         .from(customers)
-        .where(
-          and(eq(customers.userId, user.id), isNull(customers.deletedAt)),
-        ),
+        .where(and(eq(customers.userId, user.id), isNull(customers.deletedAt))),
 
       db
         .select({
@@ -140,97 +138,13 @@ dashboardApp.get("/recent-transactions", async (ctx) => {
   return ctx.json(data);
 });
 
-const TOP_DEBTORS_LIMIT = 10;
-
-function monthKey(date: Date): string {
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
-}
-
 // GET /dashboard/analytics
-// Twelve-month credit/debit trend, top debtors, and receivables aging.
 dashboardApp.get("/analytics", async (ctx) => {
-  const user = ctx.get("user");
   const { withDb } = ctx.get("deps");
-
-  const [customerRows, entries] = await withDb(ctx, async (db) => {
-    const customerRows = await db
-      .select({ id: customers.id, name: customers.name })
-      .from(customers)
-      .where(
-        and(eq(customers.userId, user.id), isNull(customers.deletedAt)),
-      );
-
-    const entries = await db
-      .select({
-        customerId: transactions.customerId,
-        amount: transactions.amount,
-        type: transactions.type,
-        createdAt: transactions.createdAt,
-      })
-      .from(transactions)
-      .innerJoin(customers, eq(transactions.customerId, customers.id))
-      .where(
-        and(
-          eq(transactions.userId, user.id),
-          isNull(transactions.deletedAt),
-          isNull(customers.deletedAt),
-        ),
-      );
-
-    return [customerRows, entries] as const;
-  });
-
-  const names = new Map(customerRows.map((row) => [row.id, row.name]));
-  // Defense-in-depth: ignore transactions whose customer is not in the active set.
-  const activeEntries = entries.filter((entry) => names.has(entry.customerId));
-
-  const now = new Date();
-  const keys: string[] = [];
-  for (let offset = 11; offset >= 0; offset -= 1) {
-    keys.push(
-      monthKey(
-        new Date(
-          Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - offset, 1),
-        ),
-      ),
-    );
-  }
-
-  const trend = keys.map((month) => ({ month, credit: 0, debit: 0 }));
-  const monthIndex = new Map(keys.map((key, index) => [key, index]));
-
-  for (const entry of activeEntries) {
-    const index = monthIndex.get(monthKey(new Date(entry.createdAt)));
-    if (index === undefined) continue;
-
-    if (entry.type === "credit") trend[index].credit += entry.amount;
-    else trend[index].debit += entry.amount;
-  }
-
-  const receivables = computeReceivables(activeEntries);
-
-  const topDebtors = [...receivables.values()]
-    .filter((receivable) => receivable.balance > 0)
-    .sort((a, b) => b.balance - a.balance)
-    .slice(0, TOP_DEBTORS_LIMIT)
-    .map((receivable) => ({
-      customerId: receivable.customerId,
-      name: names.get(receivable.customerId) ?? "Unknown customer",
-      outstanding: receivable.balance,
-      ageDays: receivable.ageDays,
-    }));
-
-  const buckets = agingBuckets(receivables.values());
-  const totalReceivables = [...receivables.values()]
-    .filter((receivable) => receivable.balance > 0)
-    .reduce((sum, receivable) => sum + receivable.balance, 0);
-
-  return ctx.json({
-    trend,
-    topDebtors,
-    aging: buckets,
-    totalReceivables,
-  });
+  const ledger = await withDb(ctx, (db) =>
+    readReceivables(db, ctx.get("user").id),
+  );
+  return ctx.json(ledger.analytics());
 });
 
 export default dashboardApp;

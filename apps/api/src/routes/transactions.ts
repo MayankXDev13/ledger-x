@@ -1,35 +1,17 @@
 import { Hono } from "hono";
-import {
-  and,
-  count,
-  desc,
-  eq,
-  gte,
-  isNull,
-  lt,
-  lte,
-  sql,
-} from "drizzle-orm";
-import { getTableColumns } from "drizzle-orm";
-import {
-  customers,
-  transactions,
-} from "../db/schema";
+import { and, eq, getTableColumns, isNull, sql } from "drizzle-orm";
+import { customerLedger } from "../lib/customer-ledger";
+import { customers, transactions } from "../db/schema";
 import type { AppEnv } from "../types/hono";
 import {
   assertUuid,
   createTransactionSchema,
   parseBody,
-  parseEndDate,
   parseQuery,
   transactionListQuerySchema,
   updateTransactionSchema,
 } from "../validators";
-import {
-  ApiError,
-  isUniqueViolation,
-  validationResponse,
-} from "../lib/errors";
+import { ApiError, isUniqueViolation, validationResponse } from "../lib/errors";
 import { writeAudit } from "../lib/audit";
 
 const transactionsApp = new Hono<AppEnv>();
@@ -59,120 +41,8 @@ transactionsApp.get("/customers/:id/transactions", async (ctx) => {
 
   const user = ctx.get("user");
   const { withDb } = ctx.get("deps");
-  const { page, pageSize, start, end } = query;
-  const offset = (page - 1) * pageSize;
-
-  // Signed amount: +amount for credit, −amount for debit. Powers the
-  // running-balance window below.
-  const signedAmount = sql<number>`CASE WHEN ${transactions.type} = 'credit' THEN ${transactions.amount} ELSE -${transactions.amount} END`;
-
   const result = await withDb(ctx, (db) =>
-    db.transaction(async (tx) => {
-      const baseFilters = [
-        eq(transactions.customerId, id),
-        eq(transactions.userId, user.id),
-        isNull(transactions.deletedAt),
-        isNull(customers.deletedAt),
-      ];
-      const filters = [...baseFilters];
-
-      if (start) {
-        filters.push(gte(transactions.createdAt, new Date(start)));
-      }
-
-      if (end) {
-        filters.push(lte(transactions.createdAt, parseEndDate(end)));
-      }
-
-      const [
-        rows,
-        [{ total }],
-        [{ totalCredit, totalDebit }],
-        [{ totalAmount }],
-        openingRows,
-      ] = await Promise.all([
-        // Page rows (newest first). The running balance is a window over the
-        // FULL filtered set in chronological order — window functions evaluate
-        // before ORDER BY/LIMIT, so rows on page 2+ still carry their true
-        // cumulative post-transaction balances. The id tiebreak keeps the
-        // window order and the display order identical.
-        tx
-          .select({
-            ...getTableColumns(transactions),
-            runningBalance: sql<number>`SUM(${signedAmount}) OVER (ORDER BY ${transactions.createdAt} ASC, ${transactions.id} ASC)`,
-          })
-          .from(transactions)
-          .innerJoin(customers, eq(transactions.customerId, customers.id))
-          .where(and(...filters))
-          .orderBy(desc(transactions.createdAt), desc(transactions.id))
-          .limit(pageSize)
-          .offset(offset),
-
-        tx
-          .select({
-            total: count(),
-          })
-          .from(transactions)
-          .innerJoin(customers, eq(transactions.customerId, customers.id))
-          .where(and(...filters)),
-
-        // Whole-customer aggregates over the same filters — no LIMIT/OFFSET,
-        // so summary cards stay correct regardless of the requested page.
-        tx
-          .select({
-            totalCredit: sql<number>`COALESCE(SUM(CASE WHEN ${transactions.type} = 'credit' THEN ${transactions.amount} ELSE 0 END), 0)`,
-            totalDebit: sql<number>`COALESCE(SUM(CASE WHEN ${transactions.type} = 'debit' THEN ${transactions.amount} ELSE 0 END), 0)`,
-          })
-          .from(transactions)
-          .innerJoin(customers, eq(transactions.customerId, customers.id))
-          .where(and(...filters)),
-
-        tx
-          .select({
-            totalAmount: sql<number>`COALESCE(SUM(${transactions.amount}), 0)`,
-          })
-          .from(transactions)
-          .innerJoin(customers, eq(transactions.customerId, customers.id))
-          .where(and(...filters)),
-
-        // When a start filter is active, compute the customer's opening balance
-        // prior to `start` so runningBalance reflects true cumulative history.
-        start
-          ? tx
-              .select({
-                openingBalance: sql<number>`COALESCE(SUM(${signedAmount}), 0)`,
-              })
-              .from(transactions)
-              .innerJoin(customers, eq(transactions.customerId, customers.id))
-              .where(
-                and(
-                  ...baseFilters,
-                  lt(transactions.createdAt, new Date(start)),
-                ),
-              )
-          : Promise.resolve([{ openingBalance: 0 }]),
-      ]);
-
-      // node-postgres returns SUM(numeric) as a string — coerce so the JSON
-      // contract stays numeric for every consumer.
-      const toNumber = (value: unknown) => Number(value ?? 0);
-      const openingBalance = toNumber(openingRows[0]?.openingBalance);
-
-      return {
-        data: rows.map((row) => ({
-          ...row,
-          runningBalance: openingBalance + toNumber(row.runningBalance),
-        })),
-        page,
-        pageSize,
-        total,
-        totalCredit: toNumber(totalCredit),
-        totalDebit: toNumber(totalDebit),
-        totalAmount: toNumber(totalAmount),
-        start: start ?? null,
-        end: end ?? null,
-      };
-    }),
+    customerLedger(db, user.id, id).history(query),
   );
 
   return ctx.json(result);
@@ -226,10 +96,7 @@ transactionsApp.post("/", async (ctx) => {
         .select()
         .from(transactions)
         .where(
-          and(
-            eq(transactions.id, body.id),
-            eq(transactions.userId, user.id),
-          ),
+          and(eq(transactions.id, body.id), eq(transactions.userId, user.id)),
         )
         .limit(1);
 
@@ -274,10 +141,7 @@ transactionsApp.post("/", async (ctx) => {
           .select()
           .from(transactions)
           .where(
-            and(
-              eq(transactions.id, body.id),
-              eq(transactions.userId, user.id),
-            ),
+            and(eq(transactions.id, body.id), eq(transactions.userId, user.id)),
           )
           .limit(1);
 

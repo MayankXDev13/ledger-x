@@ -34,6 +34,7 @@
   "devDependencies": {
     "@apidevtools/swagger-parser": "^13.1.0",
     "@cloudflare/workers-types": "^4.20260610.1",
+    "@electric-sql/pglite": "^0.6.3",
     "@types/bun": "^1.4.4",
     "@types/pg": "^8.20.0",
     "ajv": "^8.20.0",
