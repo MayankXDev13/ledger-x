@@ -7,7 +7,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { transactionKeys } from "@ledger-x/ledger-cache/keys";
-import { reconcileTransactions } from "@ledger-x/ledger-cache";
+import { reconcileTransactions, trackMutation } from "@ledger-x/ledger-cache";
 import { transactionsApi } from "@/lib/api";
 import { formatApiError } from "@/lib/api-error";
 import { toast } from "sonner";
@@ -75,11 +75,15 @@ export function useCreateTransaction() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: transactionsApi.create,
-    onSuccess: async (created) => {
+    onMutate: () => trackMutation(qc),
+    onSuccess: async (created, _input, current) => {
+      if (!current?.()) return;
       await reconcileTransactions(qc, [{ kind: "created", tx: created }]);
-      toast.success("Transaction created");
+      if (current()) toast.success("Transaction created");
     },
-    onError: (err: Error) => toast.error(formatApiError(err)),
+    onError: (err: Error, _input, current) => {
+      if (current?.()) toast.error(formatApiError(err));
+    },
   });
 }
 
@@ -99,11 +103,15 @@ export function useUpdateTransaction() {
         note?: string;
       };
     }) => transactionsApi.update(id, data),
-    onSuccess: async (updated) => {
+    onMutate: () => trackMutation(qc),
+    onSuccess: async (updated, _input, current) => {
+      if (!current?.()) return;
       await reconcileTransactions(qc, [{ kind: "updated", tx: updated }]);
-      toast.success("Transaction updated");
+      if (current()) toast.success("Transaction updated");
     },
-    onError: (err: Error) => toast.error(formatApiError(err)),
+    onError: (err: Error, _input, current) => {
+      if (current?.()) toast.error(formatApiError(err));
+    },
   });
 }
 
@@ -111,10 +119,14 @@ export function useDeleteTransaction() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: transactionsApi.delete,
-    onSuccess: async (_, deletedId) => {
+    onMutate: () => trackMutation(qc),
+    onSuccess: async (_, deletedId, current) => {
+      if (!current?.()) return;
       await reconcileTransactions(qc, [{ kind: "deleted", id: deletedId }]);
-      toast.success("Transaction deleted");
+      if (current()) toast.success("Transaction deleted");
     },
-    onError: (err: Error) => toast.error(formatApiError(err)),
+    onError: (err: Error, _input, current) => {
+      if (current?.()) toast.error(formatApiError(err));
+    },
   });
 }

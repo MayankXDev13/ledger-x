@@ -21,6 +21,7 @@ function queue(
   send: (item: QueueItem) => Promise<string | void>,
   userId = "u1",
   changed: (items: QueueItem[]) => void = () => {},
+  refresh: (rows: string[]) => Promise<void> = async () => {},
 ) {
   const accepted: string[][] = [];
   const instance = createWriteQueue<string>({
@@ -44,6 +45,7 @@ function queue(
     changed,
     accepted: async (rows) => {
       accepted.push(rows);
+      await refresh(rows);
     },
   });
   return { ...instance, accepted };
@@ -174,4 +176,63 @@ test("a rejection reaches its submitter even if immediately discarded", async ()
   );
   await discard;
   expect(await q.list()).toEqual([]);
+});
+
+test("concurrent reload keeps accepted rows visible until the cache takes over", async () => {
+  let startSecond!: () => void;
+  const secondStarted = new Promise<void>((resolve) => {
+    startSecond = resolve;
+  });
+  let resume!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  let finishRefresh!: () => void;
+  const refresh = new Promise<void>((resolve) => {
+    finishRefresh = resolve;
+  });
+  let patched!: () => void;
+  const patchStarted = new Promise<void>((resolve) => {
+    patched = resolve;
+  });
+  let pending: string[] = [];
+  let confirmed: string[] = [];
+  const q = queue(
+    async (item) => {
+      if (item.payload.wait) {
+        startSecond();
+        await gate;
+      }
+      return item.id;
+    },
+    "u1",
+    (rows) => {
+      pending = rows.map((row) => row.id);
+    },
+    async (rows) => {
+      confirmed = rows;
+      patched();
+      await refresh;
+    },
+  );
+  const first = await q.submit("customer.create", {}, false);
+  const second = await q.submit(
+    "transaction.create",
+    { customerId: first, wait: true },
+    false,
+  );
+  const syncing = q.sync();
+  await secondStarted;
+  const third = await q.submit(
+    "transaction.create",
+    { customerId: first },
+    false,
+  );
+  expect(pending).toEqual([first, second, third]);
+  resume();
+  await patchStarted;
+  expect(confirmed).toEqual([first, second]);
+  expect(pending).toEqual([third]);
+  finishRefresh();
+  expect(await syncing).toBe(2);
 });

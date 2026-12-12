@@ -15,19 +15,16 @@ export const customerKeys = {
 
 export const transactionKeys = {
   all: ["transactions"] as const,
+  pages: () => [...transactionKeys.all, "customer"] as const,
+  histories: () => [...transactionKeys.all, "customer-infinite"] as const,
   byCustomer: (customerId: string, params?: object) =>
     params
-      ? ([...transactionKeys.all, "customer", customerId, params] as const)
-      : ([...transactionKeys.all, "customer", customerId] as const),
+      ? ([...transactionKeys.pages(), customerId, params] as const)
+      : ([...transactionKeys.pages(), customerId] as const),
   byCustomerInfinite: (customerId: string, params?: object) =>
     params
-      ? ([
-          ...transactionKeys.all,
-          "customer-infinite",
-          customerId,
-          params,
-        ] as const)
-      : ([...transactionKeys.all, "customer-infinite", customerId] as const),
+      ? ([...transactionKeys.histories(), customerId, params] as const)
+      : ([...transactionKeys.histories(), customerId] as const),
   detail: (id: string) => [...transactionKeys.all, "detail", id] as const,
 };
 

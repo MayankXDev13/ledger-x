@@ -4,7 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { reconcileTransactions } from "@ledger-x/ledger-cache";
+import { reconcileTransactions, trackMutation } from "@ledger-x/ledger-cache";
 import { transactionsApi, type PaymentMethod } from "@/lib/api";
 import { transactionKeys } from "./query-keys";
 
@@ -68,7 +68,9 @@ export function useUpdateTransaction() {
         note?: string;
       };
     }) => transactionsApi.update(id, data),
-    onSuccess: async (updated) => {
+    onMutate: () => trackMutation(qc),
+    onSuccess: async (updated, _input, current) => {
+      if (!current?.()) return;
       await reconcileTransactions(qc, [{ kind: "updated", tx: updated }]);
     },
   });
@@ -78,7 +80,9 @@ export function useDeleteTransaction() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => transactionsApi.remove(id),
-    onSuccess: async (_, deletedId) => {
+    onMutate: () => trackMutation(qc),
+    onSuccess: async (_, deletedId, current) => {
+      if (!current?.()) return;
       await reconcileTransactions(qc, [{ kind: "deleted", id: deletedId }]);
     },
   });

@@ -71,7 +71,7 @@ export type QueueObserver<T> = {
   active: () => boolean;
   busy: (value: boolean) => void;
   changed: (items: QueueItem[]) => void;
-  accepted: (entries: T[], customersChanged: boolean) => Promise<void>;
+  accepted: (entries: T[]) => Promise<void>;
 };
 
 type QueueOptions<T> = QueueObserver<T> & {
@@ -116,16 +116,25 @@ export function createWriteQueue<T>(options: QueueOptions<T>) {
     );
     return rows.map(rowToItem);
   }
+  // During a batch, a concurrent submission can reload the queue between two
+  // sends. Retain accepted overlays until the batch patches the client cache.
+  const unpublished = new Map<string, QueueItem>();
+  let revision = 0;
   async function reload() {
+    const request = ++revision;
     const items = await list();
-    if (active()) options.changed(items);
+    if (!active() || request !== revision) return;
+    for (const row of unpublished.values()) {
+      if (!items.some((item) => item.id === row.id)) items.push(row);
+    }
+    options.changed(items.sort((a, b) => a.seq - b.seq));
   }
 
   async function replay() {
     const db = await open();
     const entries: T[] = [];
     let accepted = 0;
-    let customersChanged = false;
+
     for (const item of await list()) {
       if (!active()) break;
       if (item.status !== "pending") continue;
@@ -151,20 +160,26 @@ export function createWriteQueue<T>(options: QueueOptions<T>) {
         if (submission) submission.rejection = message;
         continue;
       }
+      unpublished.set(item.id, item);
       await db.runAsync(
         "UPDATE offline_queue SET status='synced', synced_at=?, last_error=NULL, attempts=attempts+1 WHERE user_id=? AND id=?",
         [new Date().toISOString(), userId, item.id],
       );
       accepted++;
-      if (item.kind === "customer.create") customersChanged = true;
-      else if (response !== undefined) entries.push(response);
+      if (response !== undefined) entries.push(response);
     }
     if (active()) {
-      await reload();
-      if (accepted && active()) {
-        await options.accepted(entries, customersChanged);
-        await prune(db);
-      }
+      // accepted() patches cached views synchronously. Remove their overlays
+      // in the same turn, before awaiting the authoritative network refresh.
+      const request = ++revision;
+      const remaining = await list();
+      if (!active()) return accepted;
+      const refresh = accepted ? options.accepted(entries) : undefined;
+      unpublished.clear();
+      if (request === revision) options.changed(remaining);
+      else await reload();
+      await refresh;
+      if (accepted) await prune(db);
     }
     return accepted;
   }

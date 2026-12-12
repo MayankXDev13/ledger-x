@@ -6,7 +6,12 @@ import {
   type QueueDatabase,
   type QueueObserver,
 } from "./write-queue";
-import { customersApi, transactionsApi, type Transaction } from "./api";
+import {
+  customersApi,
+  transactionsApi,
+  type Customer,
+  type Transaction,
+} from "./api";
 
 let dbPromise: Promise<QueueDatabase> | undefined;
 function getDb() {
@@ -21,19 +26,18 @@ export async function clearQueue() {
 
 export function offlineQueue(
   userId: string,
-  callbacks: QueueObserver<Transaction>,
+  callbacks: QueueObserver<Customer | Transaction>,
 ) {
-  return createWriteQueue<Transaction>({
+  return createWriteQueue<Customer | Transaction>({
     ...callbacks,
     userId,
     getDb,
     newId: () => Crypto.randomUUID(),
     async send({ kind, payload }) {
       if (kind === "customer.create") {
-        await customersApi.create(
+        return customersApi.create(
           payload as Parameters<typeof customersApi.create>[0],
         );
-        return;
       }
       return transactionsApi.create(
         payload as Parameters<typeof transactionsApi.create>[0],

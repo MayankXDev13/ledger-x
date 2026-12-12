@@ -16,6 +16,22 @@ type Transaction = {
   runningBalance?: number;
   deletedAt?: string | null;
 };
+type Customer = {
+  id: string;
+  name: string;
+  phone: string;
+  deletedAt?: string | null;
+};
+type Collection = {
+  data: (Balance & {
+    customerId: string;
+    name: string;
+    phone: string;
+    oldestUnpaidCreditAt: string | null;
+  })[];
+  totalReceivables: number;
+  sort: "amount" | "age";
+};
 type Change =
   | { kind: "created" | "updated"; tx: Transaction }
   | { kind: "deleted"; id: string };
@@ -50,7 +66,7 @@ function compare(a: Transaction, b: Transaction) {
 
 function findPrevious(client: QueryClient, id: string) {
   for (const [, history] of client.getQueriesData<InfiniteData<Page>>({
-    queryKey: [...transactionKeys.all, "customer-infinite"],
+    queryKey: transactionKeys.histories(),
   })) {
     for (const page of history?.pages ?? []) {
       const row = page.data.find((t) => t.id === id);
@@ -58,7 +74,7 @@ function findPrevious(client: QueryClient, id: string) {
     }
   }
   for (const [, page] of client.getQueriesData<Page>({
-    queryKey: [...transactionKeys.all, "customer"],
+    queryKey: transactionKeys.pages(),
   })) {
     const row = page?.data.find((t) => t.id === id);
     if (row) return row;
@@ -69,6 +85,79 @@ function findPrevious(client: QueryClient, id: string) {
       .getQueryData<Transaction[]>(dashboardKeys.recentTransactions())
       ?.find((t) => t.id === id)
   );
+}
+
+// QueryClient.clear() detaches in-flight mutations on sign-out. Their network
+// promises can still resolve, so only publish results for a retained mutation.
+export function trackMutation(client: QueryClient) {
+  const current = (): boolean =>
+    client
+      .getMutationCache()
+      .getAll()
+      .some((mutation) => mutation.state.context === current);
+  return current;
+}
+
+function historyBalance(client: QueryClient, customerId: string) {
+  const pages = [
+    ...client
+      .getQueriesData<InfiniteData<Page>>({
+        queryKey: transactionKeys.byCustomerInfinite(customerId),
+      })
+      .map(([, value]) => value?.pages[0]),
+    ...client
+      .getQueriesData<Page>({
+        queryKey: transactionKeys.byCustomer(customerId),
+      })
+      .map(([, value]) => value),
+  ];
+  const full = pages.find((page) => page && !page.start && !page.end);
+  return full && full.totalCredit - full.totalDebit;
+}
+
+function patchCollection(
+  client: QueryClient,
+  tx: Transaction,
+  delta: number,
+  prior: number | undefined,
+) {
+  const customerId = tx.customerId;
+  client.setQueriesData<Collection>({ queryKey: collectionKeys.all }, (old) => {
+    if (!old) return old;
+    const existing = old.data.find((row) => row.customerId === customerId);
+    const outstanding = (existing?.outstanding ?? prior ?? 0) + delta;
+    const data = old.data.filter((row) => row.customerId !== customerId);
+    if (outstanding > 0) {
+      const customer =
+        existing ??
+        client.getQueryData<Customer>(customerKeys.detail(customerId)) ??
+        client
+          .getQueryData<Customer[]>(customerKeys.lists())
+          ?.find((c) => c.id === customerId);
+      if (!customer) return old;
+      data.push({
+        customerId,
+        name: customer.name,
+        phone: customer.phone,
+        outstanding,
+        ageDays: existing?.ageDays ?? 0,
+        oldestUnpaidCreditAt: existing?.oldestUnpaidCreditAt ?? tx.createdAt,
+      });
+      data.sort((a, b) =>
+        old.sort === "age"
+          ? (b.ageDays ?? 0) - (a.ageDays ?? 0)
+          : b.outstanding - a.outstanding,
+      );
+    }
+    return {
+      ...old,
+      data,
+      totalReceivables:
+        old.totalReceivables -
+        (existing?.outstanding ?? 0) +
+        Math.max(0, outstanding),
+    };
+  });
 }
 
 function patch(client: QueryClient, change: Change) {
@@ -85,7 +174,13 @@ function patch(client: QueryClient, change: Change) {
   const delta = credit - debit;
   const count = Number(!!next) - Number(!!previous);
 
-  function patchPage(page: Page, infinite: boolean): Page {
+  const balances = client.getQueryData<Record<string, Balance>>(
+    customerKeys.balances(),
+  );
+  const prior = balances?.[customerId];
+  const priorAmount = prior?.outstanding ?? historyBalance(client, customerId);
+
+  function patchPage(page: Page, infinite: boolean, insert = false): Page {
     const end =
       page.end &&
       (page.end.length === 10 ? page.end + "T23:59:59.999Z" : page.end);
@@ -111,21 +206,27 @@ function patch(client: QueryClient, change: Change) {
       ];
     });
     if (before) return { ...page, data };
-    if (change.kind === "created" && page.page === 1) {
-      const first = page.data[0];
-      const prior =
-        first?.runningBalance ??
-        (page.start ? undefined : page.totalCredit - page.totalDebit);
-      // Avoid guessing an opening balance for an empty date-filtered page.
-      if (!first || compare(tx, first) > 0) {
-        data.unshift({
-          ...tx,
-          runningBalance:
-            tx.runningBalance ??
-            (prior === undefined ? undefined : prior + delta),
-        });
-        if (!infinite) data = data.slice(0, page.pageSize);
+    if (change.kind === "created" && insert) {
+      // Derive the new running balance from an adjacent row in the original
+      // sequence. The previous row in display order is chronologically newer.
+      const index = page.data.filter((row) => compare(row, tx) > 0).length;
+      const older = page.data[index];
+      const newer = page.data[index - 1];
+      let runningBalance = tx.runningBalance;
+      if (runningBalance === undefined) {
+        if (older?.runningBalance !== undefined)
+          runningBalance = older.runningBalance + delta;
+        else if (newer?.runningBalance !== undefined)
+          runningBalance =
+            newer.runningBalance -
+            amount(newer, "credit") +
+            amount(newer, "debit") +
+            delta;
+        else if (index === 0 && page.page === 1 && !page.start)
+          runningBalance = page.totalCredit - page.totalDebit + delta;
       }
+      data.splice(index, 0, { ...tx, runningBalance });
+      if (!infinite) data = data.slice(0, page.pageSize);
     }
     return {
       ...page,
@@ -139,12 +240,31 @@ function patch(client: QueryClient, change: Change) {
 
   client.setQueriesData<InfiniteData<Page>>(
     { queryKey: transactionKeys.byCustomerInfinite(customerId) },
-    (old) =>
-      old && { ...old, pages: old.pages.map((page) => patchPage(page, true)) },
+    (old) => {
+      if (!old) return old;
+      const index = old.pages.findIndex((page) =>
+        page.data.some((row) => compare(tx, row) > 0),
+      );
+      const target = index === -1 ? old.pages.length - 1 : index;
+      return {
+        ...old,
+        pages: old.pages.map((page, i) => patchPage(page, true, i === target)),
+      };
+    },
   );
   client.setQueriesData<Page>(
     { queryKey: transactionKeys.byCustomer(customerId) },
-    (old) => old && patchPage(old, false),
+    (old) =>
+      old &&
+      patchPage(
+        old,
+        false,
+        old.page === 1 ||
+          (!!old.data.length &&
+            compare(tx, old.data[0]) < 0 &&
+            (compare(tx, old.data[old.data.length - 1]) > 0 ||
+              old.page * old.pageSize >= old.total)),
+      ),
   );
   if (change.kind === "deleted")
     client.removeQueries({ queryKey: transactionKeys.detail(id), exact: true });
@@ -163,10 +283,7 @@ function patch(client: QueryClient, change: Change) {
     },
   );
   if (!delta) return;
-  const balances = client.getQueryData<Record<string, Balance>>(
-    customerKeys.balances(),
-  );
-  const prior = balances?.[customerId];
+  patchCollection(client, tx, delta, priorAmount);
   function adjust<T extends Balance>(row: T) {
     const outstanding = row.outstanding + delta;
     return {
@@ -178,7 +295,9 @@ function patch(client: QueryClient, change: Change) {
   if (balances)
     client.setQueryData(customerKeys.balances(), {
       ...balances,
-      [customerId]: adjust(prior ?? { outstanding: 0, ageDays: null }),
+      [customerId]: adjust(
+        prior ?? { outstanding: priorAmount ?? 0, ageDays: null },
+      ),
     });
   const month = new Date(tx.createdAt).toISOString().slice(0, 7);
   client.setQueryData<Metrics>(
@@ -195,7 +314,7 @@ function patch(client: QueryClient, change: Change) {
   client.setQueryData<Analytics>(dashboardKeys.analytics(), (old) => {
     if (!old) return old;
     const outstanding =
-      prior?.outstanding ??
+      priorAmount ??
       old.topDebtors.find((d) => d.customerId === customerId)?.outstanding ??
       0;
     const receivableDelta =
@@ -225,12 +344,21 @@ function patch(client: QueryClient, change: Change) {
 export async function reconcileTransactions(
   client: QueryClient,
   changes: readonly Change[],
-  customersChanged = false,
+  customers: readonly Customer[] = [],
 ) {
+  for (const customer of customers) {
+    if (customer.deletedAt) continue;
+    client.setQueryData(customerKeys.detail(customer.id), customer);
+    client.setQueryData<Customer[]>(
+      customerKeys.lists(),
+      (old) =>
+        old && [customer, ...old.filter((row) => row.id !== customer.id)],
+    );
+  }
   for (const change of changes) patch(client, change);
   const keys = [
     transactionKeys.all,
-    customersChanged ? customerKeys.all : customerKeys.balances(),
+    customerKeys.all,
     dashboardKeys.all,
     collectionKeys.all,
     statementKeys.all,

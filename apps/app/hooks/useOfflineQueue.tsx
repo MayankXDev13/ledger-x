@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -68,12 +69,16 @@ export function OfflineQueueProvider({ children }: { children: ReactNode }) {
       active: () => current.current === instance,
       busy: setSyncing,
       changed: setItems,
-      accepted: async (entries, customersChanged) => {
+      accepted: async (entries) => {
         setLastSyncedAt(new Date().toISOString());
         await reconcileTransactions(
           queryClient,
-          entries.map((tx) => ({ kind: "created", tx })),
-          customersChanged,
+          entries
+            .filter((entry): entry is Transaction => "customerId" in entry)
+            .map((tx) => ({ kind: "created", tx })),
+          entries.filter(
+            (entry): entry is Customer => !("customerId" in entry),
+          ),
         );
       },
     });
@@ -84,7 +89,7 @@ export function OfflineQueueProvider({ children }: { children: ReactNode }) {
     await queue?.reload();
   }, [queue]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     current.current = queue;
     setItems([]);
     setSyncing(false);

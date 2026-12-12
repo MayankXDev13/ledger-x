@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
-import { QueryClient } from "@tanstack/react-query";
-import { reconcileTransactions } from "./index";
+import {
+  QueryClient,
+  MutationObserver,
+  QueryObserver,
+} from "@tanstack/react-query";
+import { reconcileTransactions, trackMutation } from "./index";
 import {
   customerKeys,
   dashboardKeys,
@@ -68,7 +72,20 @@ function seed() {
     totalReceivables: 60,
   });
   client.setQueryData(dashboardKeys.recentTransactions(), [payment, sale]);
-  client.setQueryData(collectionKeys.list("age"), []);
+  client.setQueryData(collectionKeys.list("age"), {
+    data: [
+      {
+        customerId,
+        name: "Shop",
+        phone: "1",
+        outstanding: 60,
+        ageDays: 4,
+        oldestUnpaidCreditAt: sale.createdAt,
+      },
+    ],
+    totalReceivables: 60,
+    sort: "age",
+  });
   client.setQueryData(statementKeys.customer(customerId), {});
   return client;
 }
@@ -194,4 +211,126 @@ test("a replay counts once when the dashboard is the only cached view", async ()
     totalBalance: 0,
     monthlyNet: 0,
   });
+});
+
+test("mutation responses from a cleared session cannot repopulate another user's ledger", async () => {
+  for (const signOut of [true, false]) {
+    const client = new QueryClient();
+    let resolve!: (tx: typeof sale) => void;
+    let started!: () => void;
+    const sent = new Promise<void>((ready) => {
+      started = ready;
+    });
+    const response = new Promise<typeof sale>((done) => {
+      resolve = done;
+    });
+    const mutation = new MutationObserver(client, {
+      mutationFn: async () => {
+        started();
+        return response;
+      },
+      onMutate: () => trackMutation(client),
+      onSuccess: async (tx, _variables, current) => {
+        if (current?.())
+          await reconcileTransactions(client, [{ kind: "created", tx }]);
+      },
+    });
+    const done = mutation.mutate();
+    await sent;
+    if (signOut) client.clear();
+    client.setQueryData(dashboardKeys.metrics(), {
+      totalBalance: 0,
+      monthlyNet: 0,
+    });
+    client.setQueryData(dashboardKeys.recentTransactions(), []);
+    resolve(sale);
+    await done;
+    expect(client.getQueryData(dashboardKeys.metrics())).toMatchObject({
+      totalBalance: signOut ? 0 : 100,
+    });
+    expect(client.getQueryData(dashboardKeys.recentTransactions())).toEqual(
+      signOut ? [] : [sale],
+    );
+    expect(client.getQueryData(transactionKeys.detail(sale.id))).toEqual(
+      signOut ? undefined : sale,
+    );
+  }
+});
+
+test("tied and older creates appear in order across loaded pages", async () => {
+  const client = seed();
+  await reconcileTransactions(client, [
+    { kind: "created", tx: { ...sale, id: "0", amount: 20 } },
+    { kind: "created", tx: { ...payment, id: "11", amount: 15 } },
+  ]);
+  const data = client.getQueryData<{
+    pages: { data: { id: string; runningBalance: number }[] }[];
+  }>(history)!;
+  expect(
+    data.pages.flatMap((p) => p.data.map((t) => [t.id, t.runningBalance])),
+  ).toEqual([
+    ["2", 65],
+    ["11", 105],
+    ["1", 120],
+    ["0", 20],
+  ]);
+  expect(data.pages).toMatchObject([{ total: 4 }, { total: 4 }]);
+});
+
+test("a payment outside the top debtors uses whole-history totals when balances are absent", async () => {
+  const client = seed();
+  client.removeQueries({ queryKey: customerKeys.balances() });
+  client.setQueryData(dashboardKeys.analytics(), {
+    trend: [],
+    topDebtors: [],
+    totalReceivables: 500,
+  });
+  await reconcileTransactions(client, [
+    { kind: "created", tx: { ...payment, id: "3", amount: 20 } },
+  ]);
+  expect(client.getQueryData(dashboardKeys.analytics())).toMatchObject({
+    totalReceivables: 480,
+  });
+  expect(client.getQueryData(collectionKeys.list("age"))).toMatchObject({
+    totalReceivables: 40,
+    data: [{ outstanding: 40 }],
+  });
+});
+
+test("replay publishes the customer and collection before a slow refresh completes", async () => {
+  const client = seed();
+  const customer = { id: "new", name: "A", phone: "2" };
+  client.setQueryData(customerKeys.lists(), []);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const observer = new QueryObserver(client, {
+    queryKey: collectionKeys.list("age"),
+    staleTime: Infinity,
+    queryFn: async () => {
+      await gate;
+      return client.getQueryData(collectionKeys.list("age"));
+    },
+  });
+  const unsubscribe = observer.subscribe(() => {});
+  const refreshing = reconcileTransactions(
+    client,
+    [{ kind: "created", tx: { ...sale, id: "3", customerId: customer.id } }],
+    [customer],
+  );
+  expect(client.getQueryData(customerKeys.lists())).toEqual([customer]);
+  expect(client.getQueryData(collectionKeys.list("age"))).toMatchObject({
+    totalReceivables: 160,
+    data: [{ outstanding: 60 }, { outstanding: 100, name: "A" }],
+  });
+  expect(observer.getCurrentResult().isFetching).toBe(true);
+  release();
+  await refreshing;
+  unsubscribe();
+  await reconcileTransactions(client, [
+    { kind: "updated", tx: { ...sale, amount: 120 } },
+  ]);
+  for (const key of [customerKeys.lists(), customerKeys.detail(customer.id)])
+    expect(client.getQueryState(key)?.isInvalidated).toBe(true);
 });
