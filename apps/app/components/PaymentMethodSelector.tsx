@@ -2,7 +2,7 @@ import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { cn } from "@/lib/cn";
 import type { PaymentMethod } from "@/lib/api";
-import { colors } from "@/lib/theme";
+import { useAppearance } from "@/lib/appearance-provider";
 
 const OPTIONS: {
   value: PaymentMethod | null;
@@ -18,20 +18,16 @@ const OPTIONS: {
 interface PaymentMethodSelectorProps {
   value: PaymentMethod | null;
   onChange: (value: PaymentMethod | null) => void;
-  /** Only meaningful for debits (payments); credits usually leave it unset. */
+  /** Keep the selection fixed while an entry is saving. */
   disabled?: boolean;
 }
 
-export function PaymentMethodSelector({
-  value,
-  onChange,
-  disabled,
-}: PaymentMethodSelectorProps) {
+export function PaymentMethodSelector({ value, onChange, disabled }: PaymentMethodSelectorProps) {
+  const { colors } = useAppearance();
   return (
     <View>
       <Text className="text-sm font-medium text-ink-muted mb-2">
-        Payment method{" "}
-        <Text className="text-ink-muted font-normal">(optional)</Text>
+        Payment method <Text className="text-ink-muted font-normal">(optional)</Text>
       </Text>
       <View className="flex-row gap-2">
         {OPTIONS.map((option) => {
@@ -55,12 +51,12 @@ export function PaymentMethodSelector({
               <Ionicons
                 name={option.icon}
                 size={16}
-                color={selected ? colors.brand : colors.inkMuted}
+                color={selected ? colors.brandText : colors.inkMuted}
               />
               <Text
                 className={cn(
-                  "text-[11px] font-semibold",
-                  selected ? "text-brand-primary" : "text-ink-muted",
+                  "text-xs font-mukta-semibold",
+                  selected ? "text-brand-primary-text" : "text-ink-muted",
                 )}
               >
                 {option.label}

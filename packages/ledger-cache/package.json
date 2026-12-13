@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "exports": {
     ".": "./index.ts",
+    "./customers": "./customers.ts",
     "./keys": "./keys.ts"
   },
   "scripts": {

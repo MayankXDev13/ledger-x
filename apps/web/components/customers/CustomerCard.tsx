@@ -32,68 +32,64 @@ export default function CustomerCard({
   const isPayable = outstanding < 0;
 
   return (
-    <div className="relative flex items-center justify-between gap-2 p-3 sm:p-4 rounded-xl border border-border bg-card hover:border-primary/40 transition-colors duration-150">
-      {/* Avatar + name + balance share one link target; actions sit outside it */}
+    <div className="relative rounded-xl border border-border bg-card transition-colors hover:border-brand/50">
       <Link
         href={`/customers/detail?id=${customer.id}`}
-        className="flex items-center gap-2 sm:gap-3.5 flex-1 min-w-0 group"
+        className="flex h-full flex-col gap-3 rounded-xl p-3 focus-visible:outline-2 focus-visible:outline-ring sm:p-4"
       >
-        <div
-          className={cn(
-            "hidden min-[390px]:flex size-10 rounded-lg bg-gradient-to-br items-center justify-center shrink-0 text-white font-bold text-base shadow-sm",
-            gradient
-          )}
-          aria-hidden="true"
-        >
-          {customer.name.charAt(0).toUpperCase()}
-        </div>
-
-        <div className="flex flex-col gap-0.5 min-w-0 flex-1">
-          {/* First line — the name owns the width so it stays identifiable */}
-          <div className="flex min-w-0">
-            <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
-              {customer.name}
-            </h3>
+        <div className="flex items-center gap-3 pr-24">
+          <div
+            className={cn(
+              "hidden min-[360px]:flex size-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-lg font-bold text-white",
+              gradient,
+            )}
+            aria-hidden="true"
+          >
+            {customer.name.charAt(0).toUpperCase()}
           </div>
-
-          <span className="text-xs text-muted-foreground">•••• {suffix}{customer.isSample && " · Sample"}</span>
+          <div className="min-w-0">
+            <h2 className="truncate text-base font-semibold" title={customer.name}>
+              {customer.name}
+            </h2>
+            <p className="text-xs text-muted-foreground tabular-nums">
+              •••• {suffix}
+              {customer.isSample && " · Sample"}
+            </p>
+          </div>
+        </div>
+        <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 border-t border-border pt-2 text-sm text-muted-foreground">
           {!balance ? (
-            <span className="text-xs text-muted-foreground">{balancesLoading ? "Loading balance…" : "Balance unavailable"}</span>
+            <span>{balancesLoading ? "Loading balance…" : "Balance unavailable"}</span>
           ) : isReceivable ? (
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="text-sm font-bold text-foreground tabular-nums">
-                {formatCurrency(balance.outstanding)}
+            <>
+              <span className="text-lg font-bold tabular-nums text-foreground">
+                {formatCurrency(outstanding)} <span className="text-sm font-medium">due</span>
               </span>
-              <span
-                className={cn(
-                  "text-[11px] font-medium",
-                  balanceTone(balance.ageDays) === "danger"
-                    ? "text-destructive"
-                    : "text-muted-foreground"
-                )}
-              >
-                {balance.ageDays === null
-                  ? "Unpaid"
-                  : oldestUnpaidLabel(balance.ageDays)}
+              {balance.ageDays !== null && (
+                <span
+                  className={cn(
+                    "text-xs",
+                    balanceTone(balance.ageDays) === "danger" && "text-destructive",
+                  )}
+                >
+                  {oldestUnpaidLabel(balance.ageDays)}
+                </span>
+              )}
+            </>
+          ) : isPayable ? (
+            <>
+              <span className="text-lg font-bold tabular-nums text-positive">
+                {formatBalance(outstanding)}
               </span>
-            </div>
-          ) : isPayable && balance ? (
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="text-sm font-bold text-positive tabular-nums">
-                {formatBalance(balance.outstanding)}
-              </span>
-              <span className="text-[11px] font-medium text-muted-foreground">
-                Advance · Payable
-              </span>
-            </div>
+              <span>Advance · Payable</span>
+            </>
           ) : (
-            <span className="text-xs text-muted-foreground font-medium">Settled</span>
+            <span className="leading-7">Settled</span>
           )}
         </div>
       </Link>
 
-      {/* Actions — always visible for touch and keyboard accessibility */}
-      <div className="shrink-0 flex items-center gap-0.5 border-l border-border/50 pl-2">
+      <div className="absolute right-2 top-3 flex sm:right-3 sm:top-4">
         <Button
           variant="ghost"
           size="icon"

@@ -31,7 +31,10 @@ import { cn } from "@/lib/utils";
 import { formatApiError, toApiError } from "@/lib/api-error";
 
 import { useCreateTransaction, useUpdateTransaction } from "@/hooks/useTransactions";
-import { useCustomers } from "@/hooks/useCustomers";
+import { useCustomerBalances } from "@/hooks/useCustomers";
+import { balanceAfterEntry, balanceStatus } from "@ledger-x/ledger-cache/customers";
+import { formatCurrency } from "@/lib/format";
+import { CustomerPicker } from "./CustomerPicker";
 
 import { transactionSchema, type TransactionFormData } from "@/lib/validation";
 
@@ -61,14 +64,13 @@ function TransactionForm({
 }: TransactionDialogProps) {
   const createTransaction = useCreateTransaction();
   const updateTransaction = useUpdateTransaction();
-  const customerId = customer?.id;
-  const { data: customers, isError, refetch } = useCustomers(!customerId);
+  const balances = useCustomerBalances();
   const requestId = useRef<string | undefined>(undefined);
   const submitting = useRef(false);
   const [uncertain, setUncertain] = useState(false);
-  const [selectedCustomerId, setSelectedCustomerId] = useState("");
+  const [picked, setPicked] = useState<Customer>();
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const selected = customer ?? customers?.find((row) => row.id === selectedCustomerId);
+  const selected = customer ?? picked;
   const effectiveCustomerId = selected?.id;
 
   const isEditing = !!transaction;
@@ -91,7 +93,7 @@ function TransactionForm({
           note: transaction.note || "",
         }
       : {
-          amount: 0,
+          amount: undefined,
           transactionType: initialType,
           paymentMethod: null,
           note: "",
@@ -168,6 +170,11 @@ function TransactionForm({
   const isCredit = type === "credit";
   const amountError = form.formState.errors.amount?.message;
 
+  const available = balances.isError ? undefined : balances.data;
+  const current =
+    effectiveCustomerId && !isEditing ? available?.[effectiveCustomerId]?.outstanding : undefined;
+  const next = balanceAfterEntry(current, type, amount);
+
   return (
     <FormProvider {...form}>
       <Dialog
@@ -176,248 +183,282 @@ function TransactionForm({
           if (!value && !submitting.current) onClose();
         }}
       >
-        <DialogContent className="sm:max-w-md gap-4 border-border/60 bg-card p-4 sm:p-6">
-          {/* Accent top bar based on type */}
-          <div
-            className={cn(
-              "absolute top-0 left-0 right-0 h-px rounded-t-lg",
-              isCredit
-                ? "bg-gradient-to-r from-transparent via-primary/50 to-transparent"
-                : "bg-gradient-to-r from-transparent via-positive/50 to-transparent",
-            )}
-          />
-
-          <DialogHeader className="pb-2">
-            <DialogTitle className="text-base font-bold">
-              {isEditing ? "Edit Transaction" : "New Transaction"}
+        <DialogContent className="grid-cols-1 sm:max-w-md gap-3 [&>button[data-slot=button]]:size-11 [&>button[data-slot=button]]:top-2 [&>button[data-slot=button]]:right-2 border-border/60 bg-card p-4 sm:p-6">
+          <DialogHeader className="pr-10">
+            <DialogTitle className="text-xl font-bold">
+              {!selected ? "Choose a customer" : isEditing ? "Edit transaction" : "New transaction"}
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
-              {isEditing
-                ? "Update the transaction details below"
-                : customerId
-                  ? "Record a payment or receipt for this customer"
-                  : "Choose a customer, then record what happened"}
+            <DialogDescription className={selected ? "sr-only" : "text-sm text-muted-foreground"}>
+              {selected
+                ? "Check the customer and amount before saving."
+                : isCredit
+                  ? "Who did you give credit to?"
+                  : "Who paid you?"}
             </DialogDescription>
           </DialogHeader>
 
-          {/* The schema owns the messaging, so the browser must not block the
-              submit with its own step/min tooltips. */}
-          <form noValidate onSubmit={(event) => form.handleSubmit(handleSubmit)(event)} className="space-y-5 pt-1">
-            <fieldset disabled={loading || uncertain} className="min-w-0 space-y-4">
-              {/* Quick entry from the dashboard has no customer in context. */}
-              {!customerId ? (
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="quick-customer"
-                    className="text-xs font-semibold text-muted-foreground uppercase tracking-wider"
-                  >
-                    Customer
-                  </Label>
-                  <select
-                    id="quick-customer"
-                    value={selectedCustomerId}
-                    onChange={(event) => {
-                      setSelectedCustomerId(event.target.value);
-                      setSubmitError(null);
-                    }}
-                    className="h-11 w-full rounded-lg border border-border/60 bg-muted/20 px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <option value="">Select a customer</option>
-                    {(customers ?? []).map((customer) => (
-                      <option key={customer.id} value={customer.id}>
-                        {customer.phone} · {customer.name}
-                      </option>
-                    ))}
-                  </select>
-                  {isError && (
-                    <Button type="button" variant="outline" onClick={() => refetch()}>
-                      Customers unavailable · Retry
+          {!selected ? (
+            <CustomerPicker
+              balances={available}
+              onSelect={(row) => {
+                setPicked(row);
+                requestAnimationFrame(() => form.setFocus("amount"));
+              }}
+            />
+          ) : (
+            <form
+              noValidate
+              onSubmit={(event) => form.handleSubmit(handleSubmit)(event)}
+              className="min-w-0 space-y-3"
+            >
+              <fieldset disabled={loading || uncertain} className="min-w-0 space-y-3">
+                <div className="flex items-center justify-between gap-2 border-b pb-3">
+                  <div className="min-w-0">
+                    <p className="text-base font-semibold [overflow-wrap:anywhere]">
+                      {selected.name}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {selected.phone}
+                      {selected.isSample && " · Sample"}
+                    </p>
+                  </div>
+                  {!customer && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="min-h-11 text-brand-text"
+                      onClick={() => {
+                        requestId.current = undefined;
+                        setPicked(undefined);
+                        setSubmitError(null);
+                        form.reset({ transactionType: type, note: "", paymentMethod: null });
+                      }}
+                    >
+                      Change
                     </Button>
                   )}
                 </div>
-              ) : null}
+                {/* Type selector — radiogroup */}
+                <fieldset className="space-y-2">
+                  <legend className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Type
+                  </legend>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(["credit", "debit"] as const).map((type) => {
+                      const credit = type === "credit";
+                      const Icon = credit ? ArrowUp : ArrowDown;
+                      return (
+                        <label
+                          key={type}
+                          className={cn(
+                            "flex items-center justify-center text-center gap-1 min-h-11 rounded-lg border text-sm font-semibold cursor-pointer",
+                            "has-focus-visible:ring-2 has-focus-visible:ring-ring",
+                            credit === isCredit
+                              ? credit
+                                ? "bg-primary/10 border-primary text-foreground"
+                                : "bg-positive/10 border-positive text-foreground"
+                              : "border-border text-muted-foreground hover:bg-muted",
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            className="sr-only"
+                            value={type}
+                            {...form.register("transactionType")}
+                          />
+                          <Icon
+                            className="hidden min-[350px]:block size-4 shrink-0"
+                            aria-hidden="true"
+                          />
+                          {credit ? "Credit given" : "Payment received"}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
 
-              {selected && (
-                <p aria-live="polite" className="text-sm font-semibold break-all">
-                  {selected.name} · {selected.phone}
+                {/* Amount */}
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2">
+                    <Label
+                      htmlFor="amount"
+                      className="text-xs font-semibold text-muted-foreground uppercase tracking-wider"
+                    >
+                      Amount
+                    </Label>
+                    {current !== undefined && Number.isSafeInteger(current) && (
+                      <span className="text-sm tabular-nums">
+                        {balanceStatus(current)} {current !== 0 && formatCurrency(current)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <div className="absolute left-3 top-1/2 -translate-y-1/2">
+                      <IndianRupee className="size-5 text-muted-foreground" aria-hidden="true" />
+                    </div>
+                    <Input
+                      id="amount"
+                      type="number"
+                      inputMode="numeric"
+                      min="1"
+                      step="1"
+                      placeholder="0"
+                      aria-invalid={amountError ? true : undefined}
+                      aria-describedby={amountError ? "amount-error" : undefined}
+                      {...form.register("amount", {
+                        // react-hook-form also runs this on reset, where the value
+                        // is the number from the form defaults — so it has to
+                        // accept anything, not just a string.
+                        setValueAs: (value: unknown) => {
+                          if (typeof value === "string" && value.trim() === "") {
+                            return undefined;
+                          }
+                          return Number(value);
+                        },
+                      })}
+                      className={cn(
+                        "pl-10 h-14 text-2xl md:text-2xl font-semibold bg-background border-border focus:border-primary tabular-nums",
+                        !isCredit && amount > 0 ? "text-positive" : "",
+                        amountError && "border-destructive",
+                      )}
+                    />
+                  </div>
+                  <FormError name="amount" />
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm empty:hidden">
+                    <span role="status" className="tabular-nums empty:hidden">
+                      {next !== undefined && (
+                        <>
+                          After saving ·{" "}
+                          <strong>
+                            {balanceStatus(next)} {next !== 0 && formatCurrency(next)}
+                          </strong>
+                        </>
+                      )}
+                    </span>
+                    {!isCredit &&
+                      current !== undefined &&
+                      Number.isSafeInteger(current) &&
+                      current > 0 && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          className="ml-auto min-h-11 px-2 text-brand-text"
+                          onClick={() =>
+                            form.setValue("amount", current, {
+                              shouldDirty: true,
+                              shouldValidate: true,
+                            })
+                          }
+                        >
+                          Use full amount
+                        </Button>
+                      )}
+                  </div>
+                </div>
+
+                {/* Payment method */}
+                <fieldset className="space-y-2">
+                  <legend className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Payment method{" "}
+                    <span className="normal-case font-normal text-muted-foreground">
+                      (optional)
+                    </span>
+                  </legend>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {paymentOptions.map(({ value, label, icon: Icon }) => {
+                      const selected = (method ?? null) === value;
+
+                      return (
+                        <button
+                          key={label}
+                          type="button"
+                          onClick={() =>
+                            form.setValue("paymentMethod", value, {
+                              shouldDirty: true,
+                            })
+                          }
+                          aria-pressed={selected}
+                          className={cn(
+                            "flex flex-col items-center justify-center gap-1 h-14 rounded-lg border text-xs font-semibold transition-all",
+                            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            selected
+                              ? "bg-primary/10 border-primary text-foreground"
+                              : "border-border/60 text-muted-foreground hover:border-primary/25 hover:bg-primary/5",
+                          )}
+                        >
+                          <Icon className="w-4 h-4" />
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <FormError name="paymentMethod" />
+                </fieldset>
+
+                {/* Note */}
+                <div className="space-y-2">
+                  <Label
+                    htmlFor="tx-note"
+                    className="text-xs font-semibold text-muted-foreground uppercase tracking-wider"
+                  >
+                    Note{" "}
+                    <span className="normal-case font-normal text-muted-foreground">
+                      (optional)
+                    </span>
+                  </Label>
+                  <Input
+                    id="tx-note"
+                    placeholder="Add a note"
+                    {...form.register("note")}
+                    className="h-11 bg-muted/20 border-border/50 focus:border-primary/50 focus:bg-background transition-all text-sm"
+                  />
+                  <FormError name="note" />
+                </div>
+              </fieldset>
+              {loading && (
+                <p role="status" className="text-sm">
+                  Saving entry… Wait for confirmation.
                 </p>
               )}
-              {/* Type selector — radiogroup */}
-              <fieldset className="space-y-2">
-                <legend className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  Type
-                </legend>
-                <div className="grid grid-cols-2 gap-2">
-                  {(["credit", "debit"] as const).map((type) => {
-                    const credit = type === "credit";
-                    const Icon = credit ? ArrowUp : ArrowDown;
-                    return (
-                      <label
-                        key={type}
-                        className={cn(
-                          "flex items-center justify-center text-center gap-1 min-h-11 rounded-lg border text-sm font-semibold cursor-pointer",
-                          "has-focus-visible:ring-2 has-focus-visible:ring-ring",
-                          credit === isCredit
-                            ? credit
-                              ? "bg-primary/10 border-primary text-foreground"
-                              : "bg-positive/10 border-positive text-foreground"
-                            : "border-border text-muted-foreground hover:bg-muted",
-                        )}
-                      >
-                        <input
-                          type="radio"
-                          className="sr-only"
-                          value={type}
-                          {...form.register("transactionType")}
-                        />
-                        <Icon className="size-4 shrink-0" aria-hidden="true" />
-                        {credit ? "You Gave (Udhar)" : "You Got (Payment)"}
-                      </label>
-                    );
-                  })}
-                </div>
-              </fieldset>
+              {submitError ? (
+                <p role="alert" className="text-xs font-medium text-destructive">
+                  {submitError}
+                </p>
+              ) : null}
 
-              {/* Amount */}
-              <div className="space-y-2">
-                <Label
-                  htmlFor="amount"
-                  className="text-xs font-semibold text-muted-foreground uppercase tracking-wider"
+              {/* Footer */}
+              <DialogFooter className="flex-row gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={loading}
+                  onClick={onClose}
+                  className="sm:flex-1 border-border/60 min-h-11"
                 >
-                  Amount
-                </Label>
-                <div className="relative">
-                  <div className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-md bg-muted flex items-center justify-center">
-                    <IndianRupee className="w-3 h-3 text-muted-foreground" aria-hidden="true" />
-                  </div>
-                  <Input
-                    id="amount"
-                    type="number"
-                    inputMode="numeric"
-                    min="1"
-                    step="1"
-                    placeholder="0"
-                    aria-invalid={amountError ? true : undefined}
-                    aria-describedby={amountError ? "amount-error" : undefined}
-                    {...form.register("amount", {
-                      // react-hook-form also runs this on reset, where the value
-                      // is the number from the form defaults — so it has to
-                      // accept anything, not just a string.
-                      setValueAs: (value: unknown) => {
-                        if (typeof value === "string" && value.trim() === "") {
-                          return undefined;
-                        }
-                        return Number(value);
-                      },
-                    })}
-                    className={cn(
-                      "pl-10 h-11 text-base font-semibold bg-muted/20 border-border/50 focus:border-primary/50 focus:bg-background transition-all tabular-nums",
-                      !isCredit && amount > 0 ? "text-positive" : "",
-                      amountError && "border-destructive",
-                    )}
-                  />
-                </div>
-                <FormError name="amount" />
-              </div>
-
-              {/* Payment method */}
-              <fieldset className="space-y-2">
-                <legend className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  Payment method{" "}
-                  <span className="normal-case font-normal text-muted-foreground">(optional)</span>
-                </legend>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {paymentOptions.map(({ value, label, icon: Icon }) => {
-                    const selected = (method ?? null) === value;
-
-                    return (
-                      <button
-                        key={label}
-                        type="button"
-                        onClick={() =>
-                          form.setValue("paymentMethod", value, {
-                            shouldDirty: true,
-                          })
-                        }
-                        aria-pressed={selected}
-                        className={cn(
-                          "flex flex-col items-center justify-center gap-1 h-14 rounded-lg border text-xs font-semibold transition-all",
-                          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                          selected
-                            ? "bg-primary/10 border-primary text-foreground"
-                            : "border-border/60 text-muted-foreground hover:border-primary/25 hover:bg-primary/5",
-                        )}
-                      >
-                        <Icon className="w-4 h-4" />
-                        {label}
-                      </button>
-                    );
-                  })}
-                </div>
-                <FormError name="paymentMethod" />
-              </fieldset>
-
-              {/* Note */}
-              <div className="space-y-2">
-                <Label
-                  htmlFor="tx-note"
-                  className="text-xs font-semibold text-muted-foreground uppercase tracking-wider"
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={loading}
+                  className={cn(
+                    "flex-1 min-h-11 font-bold",
+                    isCredit
+                      ? "bg-primary text-primary-foreground hover:bg-brand-deep"
+                      : "bg-positive text-primary-foreground dark:text-background hover:opacity-90",
+                  )}
                 >
-                  Note{" "}
-                  <span className="normal-case font-normal text-muted-foreground">(optional)</span>
-                </Label>
-                <Input
-                  id="tx-note"
-                  placeholder="e.g. Monthly rent, Product sale…"
-                  {...form.register("note")}
-                  className="h-10 bg-muted/20 border-border/50 focus:border-primary/50 focus:bg-background transition-all text-sm"
-                />
-                <FormError name="note" />
-              </div>
-            </fieldset>
-            {loading && (
-              <p role="status" className="text-sm">
-                Saving entry… Wait for confirmation.
-              </p>
-            )}
-            {submitError ? (
-              <p role="alert" className="text-xs font-medium text-destructive">
-                {submitError}
-              </p>
-            ) : null}
-
-            {/* Footer */}
-            <DialogFooter className="gap-2 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={loading}
-                onClick={onClose}
-                className="sm:flex-1 border-border/60 min-h-11"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={loading}
-                className={cn(
-                  "sm:flex-1 min-h-11 font-bold transition-all",
-                  isCredit
-                    ? "bg-gradient-to-r from-brand-fill to-brand-deep text-primary-foreground hover:opacity-90"
-                    : "bg-positive text-primary-foreground dark:text-background hover:opacity-90",
-                )}
-              >
-                {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />}
-                {uncertain
-                  ? "Retry save"
-                  : isEditing
-                    ? "Update"
-                    : isCredit
-                      ? "Record Credit"
-                      : "Record Payment"}
-              </Button>
-            </DialogFooter>
-          </form>
+                  {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" aria-hidden="true" />}
+                  {uncertain
+                    ? "Retry save"
+                    : isEditing
+                      ? "Update"
+                      : isCredit
+                        ? "Record Credit"
+                        : "Record Payment"}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
         </DialogContent>
       </Dialog>
     </FormProvider>
