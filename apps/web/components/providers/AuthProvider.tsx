@@ -108,7 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       queryClient.clear();
       setUser(null);
       setLoading(false);
-      if (pathname !== "/login") {
+      if (pathname !== "/login" && pathname !== "/") {
         router.replace("/login");
       }
     };

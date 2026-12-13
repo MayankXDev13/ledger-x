@@ -49,6 +49,13 @@
   --color-brand-soft: var(--brand-soft);
   /* Emerald is reserved for money received. */
   --color-positive: var(--positive);
+  /* FIFO aging strip tokens (derived from theme neutrals & destructive). */
+  --color-aging-fresh: var(--aging-fresh);
+  --color-aging-fresh-foreground: var(--aging-fresh-foreground);
+  --color-aging-warn: var(--aging-warn);
+  --color-aging-warn-foreground: var(--aging-warn-foreground);
+  --color-aging-overdue: var(--aging-overdue);
+  --color-aging-overdue-foreground: var(--aging-overdue-foreground);
   /* Radius scale: 12px controls, 16px cards and surfaces, pills for chips. */
   --radius-sm: 6px;
   --radius-md: 8px;
@@ -76,6 +83,12 @@
   --brand-soft: #ffedd5;
   /* Money received only. Emerald-700 keeps 5.5:1 on a white card. */
   --positive: #047857;
+  --aging-fresh: #e8e1d8;
+  --aging-fresh-foreground: #1c1917;
+  --aging-warn: #df9ca0;
+  --aging-warn-foreground: #1c1917;
+  --aging-overdue: #b43138;
+  --aging-overdue-foreground: #ffffff;
   --primary: #c2410c;
   --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.967 0.001 286.375);
@@ -121,6 +134,12 @@
   --brand-text: #fb923c;
   --brand-soft: #ffedd5;
   --positive: #34d399;
+  --aging-fresh: #26211e;
+  --aging-fresh-foreground: #faf8f5;
+  --aging-warn: #4a232b;
+  --aging-warn-foreground: #faf8f5;
+  --aging-overdue: #9f1239;
+  --aging-overdue-foreground: #faf8f5;
   --primary: #c2410c;
   --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.274 0.006 286.033);
@@ -210,6 +229,12 @@
   --brand-text: #fb923c;
   --brand-soft: #2e180d;
   --positive: #34d399;
+  --aging-fresh: #26211e;
+  --aging-fresh-foreground: #faf8f5;
+  --aging-warn: #4a232b;
+  --aging-warn-foreground: #faf8f5;
+  --aging-overdue: #9f1239;
+  --aging-overdue-foreground: #faf8f5;
   --primary: #c2410c;
   --primary-foreground: #ffffff;
   --secondary: #26211e;
@@ -578,11 +603,23 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    @apply font-sans;
+    scroll-behavior: smooth;
+  }
   body {
     @apply bg-background text-foreground;
   }
-  html {
-    @apply font-sans;
+  ::selection {
+    background: color-mix(in srgb, var(--brand) 22%, transparent);
+    color: var(--foreground);
+  }
+  input,
+  textarea {
+    caret-color: var(--brand-text);
+  }
+  a {
+    text-underline-offset: 0.2em;
   }
 
   /* Smooth scrollbar */
@@ -648,14 +685,84 @@
   }
 }
 
+/* ─── Landing Surface Light Scope (warm Bahi paper default on `/`) ─── */
+.landing-light {
+  --background: #faf8f5;
+  --foreground: #1c1917;
+  --card: #ffffff;
+  --card-foreground: #1c1917;
+  --popover: #ffffff;
+  --popover-foreground: #1c1917;
+  --brand: #ea580c;
+  --brand-light: #fb923c;
+  --brand-fill: #c2410c;
+  --brand-deep: #9a3412;
+  --brand-text: #c2410c;
+  --brand-soft: #ffedd5;
+  --positive: #047857;
+  --aging-fresh: #e8e1d8;
+  --aging-fresh-foreground: #1c1917;
+  --aging-warn: #df9ca0;
+  --aging-warn-foreground: #1c1917;
+  --aging-overdue: #b43138;
+  --aging-overdue-foreground: #ffffff;
+  --primary: #c2410c;
+  --primary-foreground: #ffffff;
+  --secondary: #f3efe9;
+  --secondary-foreground: #292524;
+  --muted: #f2eee8;
+  --muted-foreground: #57534e;
+  --accent: #c2410c;
+  --accent-foreground: #ffffff;
+  --destructive: #be123c;
+  --destructive-foreground: #ffffff;
+  --border: #e7e1d8;
+  --input: #e7e1d8;
+  --ring: #c2410c;
+  --chart-1: #047857;
+  --chart-2: #57534e;
+  --chart-3: #be123c;
+  --chart-4: #c2410c;
+  --chart-5: #b45309;
+  color-scheme: light;
+}
+
+.landing-sheet-shadow {
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--foreground) 6%, transparent),
+    0 12px 28px -16px color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+
+.dark .landing-sheet-shadow:not(.landing-light *) {
+  box-shadow: none;
+}
+
+/* Restrained exponential ease-out update settle (already-visible default). */
+@keyframes ledger-settle {
+  from {
+    opacity: 0.72;
+    transform: translateY(-2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @layer utilities {
   .fade-up {
     animation: fade-up 300ms cubic-bezier(0.4, 0, 0.2, 1) both;
   }
+  .ledger-settle {
+    animation: ledger-settle 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fade-up {
+  html {
+    scroll-behavior: auto;
+  }
+  .fade-up,
+  .ledger-settle {
     animation: none;
   }
 }
