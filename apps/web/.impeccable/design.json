@@ -1,0 +1,670 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-13T04:47:56Z",
+  "title": "Design System: Ledger-X Web",
+  "extensions": {
+    "colorMeta": {
+      "brand-fill": {
+        "role": "primary",
+        "displayName": "Bahi Terracotta Fill",
+        "canonical": "#c2410c",
+        "tonalRamp": [
+          "oklch(22% 0.06 42)",
+          "oklch(32% 0.11 42)",
+          "oklch(42% 0.15 42)",
+          "oklch(52% 0.17 42)",
+          "oklch(62% 0.17 42)",
+          "oklch(74% 0.14 44)",
+          "oklch(86% 0.08 46)",
+          "oklch(95% 0.03 48)"
+        ]
+      },
+      "brand": {
+        "role": "primary",
+        "displayName": "Bahi Terracotta Identity",
+        "canonical": "#ea580c",
+        "tonalRamp": [
+          "oklch(24% 0.07 43)",
+          "oklch(35% 0.12 43)",
+          "oklch(46% 0.16 43)",
+          "oklch(58% 0.19 43)",
+          "oklch(68% 0.18 45)",
+          "oklch(78% 0.13 47)",
+          "oklch(88% 0.07 49)",
+          "oklch(96% 0.025 50)"
+        ]
+      },
+      "brand-deep": {
+        "role": "primary",
+        "displayName": "Fired Terracotta Deep",
+        "canonical": "#9a3412",
+        "tonalRamp": [
+          "oklch(19% 0.05 40)",
+          "oklch(28% 0.09 40)",
+          "oklch(38% 0.13 40)",
+          "oklch(47% 0.14 40)",
+          "oklch(58% 0.14 42)",
+          "oklch(72% 0.11 44)",
+          "oklch(85% 0.06 46)",
+          "oklch(95% 0.02 48)"
+        ]
+      },
+      "brand-light": {
+        "role": "primary",
+        "displayName": "Warm Ember Highlight",
+        "canonical": "#fb923c",
+        "tonalRamp": [
+          "oklch(24% 0.06 50)",
+          "oklch(36% 0.11 50)",
+          "oklch(48% 0.15 50)",
+          "oklch(60% 0.17 50)",
+          "oklch(72% 0.16 50)",
+          "oklch(82% 0.12 52)",
+          "oklch(90% 0.07 54)",
+          "oklch(96% 0.025 55)"
+        ]
+      },
+      "brand-soft": {
+        "role": "primary",
+        "displayName": "Terracotta Wash (Light)",
+        "canonical": "#ffedd5",
+        "tonalRamp": [
+          "oklch(22% 0.04 52)",
+          "oklch(34% 0.06 52)",
+          "oklch(46% 0.08 52)",
+          "oklch(60% 0.09 54)",
+          "oklch(74% 0.08 56)",
+          "oklch(85% 0.06 58)",
+          "oklch(93% 0.04 60)",
+          "oklch(97% 0.015 62)"
+        ]
+      },
+      "brand-soft-dark": {
+        "role": "primary",
+        "displayName": "Terracotta Wash (Dark)",
+        "canonical": "#2e180d",
+        "tonalRamp": [
+          "oklch(16% 0.03 42)",
+          "oklch(24% 0.05 42)",
+          "oklch(34% 0.07 42)",
+          "oklch(46% 0.08 42)",
+          "oklch(60% 0.08 44)",
+          "oklch(74% 0.06 46)",
+          "oklch(86% 0.04 48)",
+          "oklch(95% 0.015 50)"
+        ]
+      },
+      "positive": {
+        "role": "semantic",
+        "displayName": "Payment Emerald (Light)",
+        "canonical": "#047857",
+        "tonalRamp": [
+          "oklch(20% 0.05 162)",
+          "oklch(30% 0.08 162)",
+          "oklch(41% 0.11 162)",
+          "oklch(52% 0.13 162)",
+          "oklch(64% 0.13 162)",
+          "oklch(76% 0.10 162)",
+          "oklch(88% 0.06 162)",
+          "oklch(96% 0.02 162)"
+        ]
+      },
+      "positive-dark": {
+        "role": "semantic",
+        "displayName": "Payment Emerald (Dark)",
+        "canonical": "#34d399",
+        "tonalRamp": [
+          "oklch(22% 0.05 160)",
+          "oklch(34% 0.09 160)",
+          "oklch(48% 0.12 160)",
+          "oklch(62% 0.14 160)",
+          "oklch(75% 0.15 160)",
+          "oklch(84% 0.11 160)",
+          "oklch(91% 0.06 160)",
+          "oklch(96% 0.02 160)"
+        ]
+      },
+      "destructive": {
+        "role": "semantic",
+        "displayName": "Overdue Rose (Light)",
+        "canonical": "#be123c",
+        "tonalRamp": [
+          "oklch(20% 0.07 14)",
+          "oklch(30% 0.12 14)",
+          "oklch(41% 0.17 14)",
+          "oklch(52% 0.20 14)",
+          "oklch(64% 0.19 14)",
+          "oklch(76% 0.14 14)",
+          "oklch(88% 0.07 14)",
+          "oklch(96% 0.025 14)"
+        ]
+      },
+      "destructive-dark": {
+        "role": "semantic",
+        "displayName": "Overdue Rose (Dark)",
+        "canonical": "#fb7185",
+        "tonalRamp": [
+          "oklch(22% 0.06 14)",
+          "oklch(34% 0.11 14)",
+          "oklch(46% 0.15 14)",
+          "oklch(60% 0.18 14)",
+          "oklch(71% 0.18 14)",
+          "oklch(81% 0.13 14)",
+          "oklch(90% 0.07 14)",
+          "oklch(96% 0.02 14)"
+        ]
+      },
+      "aging-fresh": {
+        "role": "semantic",
+        "displayName": "Aging 0–30d Linen",
+        "canonical": "#e8e1d8",
+        "tonalRamp": [
+          "oklch(18% 0.01 68)",
+          "oklch(30% 0.014 68)",
+          "oklch(44% 0.016 68)",
+          "oklch(58% 0.018 68)",
+          "oklch(72% 0.018 68)",
+          "oklch(84% 0.016 68)",
+          "oklch(91% 0.014 68)",
+          "oklch(96% 0.008 68)"
+        ]
+      },
+      "aging-warn": {
+        "role": "semantic",
+        "displayName": "Aging 31–60d Muted Rose",
+        "canonical": "#df9ca0",
+        "tonalRamp": [
+          "oklch(20% 0.04 14)",
+          "oklch(32% 0.06 14)",
+          "oklch(44% 0.08 14)",
+          "oklch(58% 0.09 14)",
+          "oklch(72% 0.08 14)",
+          "oklch(82% 0.06 14)",
+          "oklch(90% 0.035 14)",
+          "oklch(96% 0.015 14)"
+        ]
+      },
+      "aging-overdue": {
+        "role": "semantic",
+        "displayName": "Aging 60+d Overdue Crimson",
+        "canonical": "#b43138",
+        "tonalRamp": [
+          "oklch(19% 0.06 20)",
+          "oklch(30% 0.11 20)",
+          "oklch(42% 0.15 20)",
+          "oklch(52% 0.17 20)",
+          "oklch(64% 0.16 20)",
+          "oklch(76% 0.12 20)",
+          "oklch(88% 0.06 20)",
+          "oklch(96% 0.02 20)"
+        ]
+      },
+      "aging-fresh-dark": {
+        "role": "semantic",
+        "displayName": "Aging 0–30d Dark Stone",
+        "canonical": "#26211e",
+        "tonalRamp": [
+          "oklch(16% 0.008 46)",
+          "oklch(25% 0.012 46)",
+          "oklch(36% 0.014 46)",
+          "oklch(48% 0.015 46)",
+          "oklch(62% 0.014 46)",
+          "oklch(75% 0.012 46)",
+          "oklch(87% 0.008 46)",
+          "oklch(95% 0.004 46)"
+        ]
+      },
+      "aging-warn-dark": {
+        "role": "semantic",
+        "displayName": "Aging 31–60d Dark Claret",
+        "canonical": "#4a232b",
+        "tonalRamp": [
+          "oklch(18% 0.03 10)",
+          "oklch(28% 0.055 10)",
+          "oklch(38% 0.075 10)",
+          "oklch(50% 0.09 10)",
+          "oklch(64% 0.085 10)",
+          "oklch(76% 0.065 10)",
+          "oklch(88% 0.035 10)",
+          "oklch(96% 0.015 10)"
+        ]
+      },
+      "aging-overdue-dark": {
+        "role": "semantic",
+        "displayName": "Aging 60+d Dark Crimson",
+        "canonical": "#9f1239",
+        "tonalRamp": [
+          "oklch(18% 0.06 14)",
+          "oklch(28% 0.11 14)",
+          "oklch(39% 0.16 14)",
+          "oklch(50% 0.18 14)",
+          "oklch(62% 0.17 14)",
+          "oklch(75% 0.13 14)",
+          "oklch(87% 0.07 14)",
+          "oklch(95% 0.025 14)"
+        ]
+      },
+      "bahi-paper": {
+        "role": "neutral",
+        "displayName": "Bahi Paper",
+        "canonical": "#faf8f5",
+        "tonalRamp": [
+          "oklch(18% 0.006 68)",
+          "oklch(30% 0.008 68)",
+          "oklch(44% 0.009 68)",
+          "oklch(58% 0.009 68)",
+          "oklch(72% 0.009 68)",
+          "oklch(84% 0.008 68)",
+          "oklch(93% 0.007 68)",
+          "oklch(98% 0.004 68)"
+        ]
+      },
+      "ledger-white": {
+        "role": "neutral",
+        "displayName": "Ledger White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(16% 0 0)",
+          "oklch(28% 0 0)",
+          "oklch(42% 0 0)",
+          "oklch(56% 0 0)",
+          "oklch(70% 0 0)",
+          "oklch(84% 0 0)",
+          "oklch(94% 0 0)",
+          "oklch(100% 0 0)"
+        ]
+      },
+      "warm-stone-muted": {
+        "role": "neutral",
+        "displayName": "Warm Stone Muted",
+        "canonical": "#f2eee8",
+        "tonalRamp": [
+          "oklch(18% 0.008 66)",
+          "oklch(30% 0.01 66)",
+          "oklch(44% 0.011 66)",
+          "oklch(58% 0.012 66)",
+          "oklch(72% 0.012 66)",
+          "oklch(84% 0.011 66)",
+          "oklch(93% 0.01 66)",
+          "oklch(97% 0.005 66)"
+        ]
+      },
+      "warm-stone-secondary": {
+        "role": "neutral",
+        "displayName": "Warm Stone Secondary",
+        "canonical": "#f3efe9",
+        "tonalRamp": [
+          "oklch(18% 0.008 67)",
+          "oklch(30% 0.01 67)",
+          "oklch(44% 0.011 67)",
+          "oklch(58% 0.012 67)",
+          "oklch(72% 0.012 67)",
+          "oklch(84% 0.011 67)",
+          "oklch(93% 0.009 67)",
+          "oklch(97% 0.005 67)"
+        ]
+      },
+      "sidebar-parchment": {
+        "role": "neutral",
+        "displayName": "Sidebar Parchment",
+        "canonical": "#f5f1eb",
+        "tonalRamp": [
+          "oklch(18% 0.008 68)",
+          "oklch(30% 0.01 68)",
+          "oklch(44% 0.011 68)",
+          "oklch(58% 0.012 68)",
+          "oklch(72% 0.012 68)",
+          "oklch(85% 0.011 68)",
+          "oklch(94% 0.009 68)",
+          "oklch(98% 0.005 68)"
+        ]
+      },
+      "stone-hairline": {
+        "role": "neutral",
+        "displayName": "Stone Hairline",
+        "canonical": "#e7e1d8",
+        "tonalRamp": [
+          "oklch(18% 0.009 68)",
+          "oklch(30% 0.012 68)",
+          "oklch(44% 0.014 68)",
+          "oklch(58% 0.015 68)",
+          "oklch(72% 0.015 68)",
+          "oklch(84% 0.014 68)",
+          "oklch(91% 0.012 68)",
+          "oklch(96% 0.006 68)"
+        ]
+      },
+      "charcoal-ink": {
+        "role": "neutral",
+        "displayName": "Charcoal Ink",
+        "canonical": "#1c1917",
+        "tonalRamp": [
+          "oklch(15% 0.005 49)",
+          "oklch(22% 0.006 49)",
+          "oklch(34% 0.008 49)",
+          "oklch(48% 0.009 49)",
+          "oklch(62% 0.009 49)",
+          "oklch(76% 0.008 49)",
+          "oklch(88% 0.006 49)",
+          "oklch(96% 0.003 49)"
+        ]
+      },
+      "stone-muted-ink": {
+        "role": "neutral",
+        "displayName": "Stone Muted Ink",
+        "canonical": "#57534e",
+        "tonalRamp": [
+          "oklch(18% 0.006 54)",
+          "oklch(28% 0.008 54)",
+          "oklch(44% 0.01 54)",
+          "oklch(56% 0.011 54)",
+          "oklch(68% 0.01 54)",
+          "oklch(80% 0.008 54)",
+          "oklch(90% 0.005 54)",
+          "oklch(96% 0.003 54)"
+        ]
+      },
+      "charred-stone-bg": {
+        "role": "neutral",
+        "displayName": "Charred Stone Canvas",
+        "canonical": "#0c0a09",
+        "tonalRamp": [
+          "oklch(14% 0.004 49)",
+          "oklch(22% 0.006 49)",
+          "oklch(34% 0.007 49)",
+          "oklch(48% 0.008 49)",
+          "oklch(62% 0.008 49)",
+          "oklch(76% 0.006 49)",
+          "oklch(88% 0.004 49)",
+          "oklch(96% 0.002 49)"
+        ]
+      },
+      "dark-card": {
+        "role": "neutral",
+        "displayName": "Charred Card Surface",
+        "canonical": "#181412",
+        "tonalRamp": [
+          "oklch(15% 0.006 42)",
+          "oklch(20% 0.008 42)",
+          "oklch(32% 0.01 42)",
+          "oklch(46% 0.011 42)",
+          "oklch(60% 0.01 42)",
+          "oklch(74% 0.008 42)",
+          "oklch(87% 0.005 42)",
+          "oklch(96% 0.003 42)"
+        ]
+      },
+      "dark-muted": {
+        "role": "neutral",
+        "displayName": "Charred Muted Surface",
+        "canonical": "#241f1c",
+        "tonalRamp": [
+          "oklch(16% 0.007 44)",
+          "oklch(24% 0.01 44)",
+          "oklch(36% 0.011 44)",
+          "oklch(50% 0.012 44)",
+          "oklch(64% 0.011 44)",
+          "oklch(77% 0.009 44)",
+          "oklch(88% 0.006 44)",
+          "oklch(96% 0.003 44)"
+        ]
+      },
+      "dark-hairline": {
+        "role": "neutral",
+        "displayName": "Dark Stone Hairline",
+        "canonical": "#2c2623",
+        "tonalRamp": [
+          "oklch(17% 0.007 45)",
+          "oklch(27% 0.01 45)",
+          "oklch(39% 0.011 45)",
+          "oklch(52% 0.012 45)",
+          "oklch(65% 0.011 45)",
+          "oklch(78% 0.008 45)",
+          "oklch(89% 0.005 45)",
+          "oklch(96% 0.003 45)"
+        ]
+      },
+      "dark-muted-ink": {
+        "role": "neutral",
+        "displayName": "Dark Stone Muted Ink",
+        "canonical": "#a8a29e",
+        "tonalRamp": [
+          "oklch(18% 0.005 56)",
+          "oklch(30% 0.007 56)",
+          "oklch(44% 0.008 56)",
+          "oklch(58% 0.009 56)",
+          "oklch(71% 0.008 56)",
+          "oklch(82% 0.007 56)",
+          "oklch(91% 0.005 56)",
+          "oklch(97% 0.003 56)"
+        ]
+      },
+      "chart-amber": {
+        "role": "semantic",
+        "displayName": "Chart Amber",
+        "canonical": "#b45309",
+        "tonalRamp": [
+          "oklch(22% 0.06 60)",
+          "oklch(34% 0.10 60)",
+          "oklch(46% 0.13 60)",
+          "oklch(57% 0.15 60)",
+          "oklch(68% 0.15 62)",
+          "oklch(79% 0.12 66)",
+          "oklch(89% 0.07 70)",
+          "oklch(96% 0.025 72)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display Headline",
+        "purpose": "Public hero h1 heading in Mukta Bold with tight optical tracking."
+      },
+      "hero-figure": {
+        "displayName": "Hero Currency Figure",
+        "purpose": "Single primary ledger total (Total outstanding) in tabular JetBrains Mono."
+      },
+      "headline": {
+        "displayName": "Section Headline",
+        "purpose": "Major band and screen h2 titles across web surfaces."
+      },
+      "title": {
+        "displayName": "Card & Customer Title",
+        "purpose": "Subsection headings, card headers, and single-line Latin/Devanagari customer names."
+      },
+      "body": {
+        "displayName": "Body Copy",
+        "purpose": "Plain-language explanations and ledger descriptions in Mukta Regular."
+      },
+      "label": {
+        "displayName": "Ledger Mono Label",
+        "purpose": "12px uppercase JetBrains Mono labels for figure headers, table columns, and specimen titles."
+      },
+      "amount": {
+        "displayName": "Inline Tabular Amount",
+        "purpose": "Right-aligned customer balances and signed + / - currency entries in en-IN grouping."
+      }
+    },
+    "shadows": [
+      {
+        "name": "landing-sheet-shadow",
+        "value": "0 1px 2px color-mix(in srgb, var(--foreground) 6%, transparent), 0 12px 28px -16px color-mix(in srgb, var(--foreground) 14%, transparent)",
+        "purpose": "Subtle paper grounding under the A4 statement preview sheet on light Bahi paper; disabled in dark mode."
+      },
+      {
+        "name": "card-hover-light",
+        "value": "0 10px 25px -14px var(--primary)",
+        "purpose": "Warm hover lift on interactive dashboard cards in light mode only."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-ledger-settle",
+        "value": "220ms cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Smooth proportional FIFO aging bar resize and live figure update settle (.ledger-settle)."
+      },
+      {
+        "name": "ease-standard",
+        "value": "300ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Subtle page shell entrance (.fade-up)."
+      },
+      {
+        "name": "transition-press",
+        "value": "150ms ease",
+        "purpose": "Fast color and hover feedback on counter buttons, rows, and links."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce",
+        "purpose": "Disables scroll-behavior: smooth, .fade-up, .ledger-settle, and aging bar transitions."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" },
+      { "name": "container-max", "value": "1152px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Sole primary call to action per view, rendered in Bahi Terracotta Fill with 5.2:1 white text contrast.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\">Continue with Google</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 20px; border: 1px solid transparent; border-radius: var(--radius-lg, 12px); background: var(--primary, #c2410c); color: var(--primary-foreground, #ffffff); font-family: var(--font-sans, Mukta, sans-serif); font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 150ms ease, transform 120ms ease; } .ds-btn-primary:hover { background: var(--brand-deep, #9a3412); } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: 2px solid var(--ring, #c2410c); outline-offset: 2px; }"
+    },
+    {
+      "name": "Outline Secondary Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary action paired beside a primary button, framed by a 1px stone hairline.",
+      "html": "<button type=\"button\" class=\"ds-btn-outline\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><polyline points=\"7 10 12 15 17 10\"/><line x1=\"12\" y1=\"15\" x2=\"12\" y2=\"3\"/></svg>Download Android APK</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 20px; border: 1px solid var(--border, #e7e1d8); border-radius: var(--radius-lg, 12px); background: var(--card, #ffffff); color: var(--foreground, #1c1917); font-family: var(--font-sans, Mukta, sans-serif); font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 150ms ease, transform 120ms ease; } .ds-btn-outline svg { color: var(--muted-foreground, #57534e); } .ds-btn-outline:hover { background: var(--muted, #f2eee8); } .ds-btn-outline:active { transform: translateY(1px); } .ds-btn-outline:focus-visible { outline: 2px solid var(--ring, #c2410c); outline-offset: 2px; }"
+    },
+    {
+      "name": "Destructive Button",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Soft rose action reserved strictly for delete confirmations and irreversible account removal.",
+      "html": "<button type=\"button\" class=\"ds-btn-destructive\">Delete entry</button>",
+      "css": ".ds-btn-destructive { display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 8px 16px; border: 1px solid transparent; border-radius: var(--radius-lg, 12px); background: color-mix(in srgb, var(--destructive, #be123c) 10%, transparent); color: var(--destructive, #be123c); font-family: var(--font-sans, Mukta, sans-serif); font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 150ms ease, transform 120ms ease; } .ds-btn-destructive:hover { background: color-mix(in srgb, var(--destructive, #be123c) 20%, transparent); } .ds-btn-destructive:active { transform: translateY(1px); } .ds-btn-destructive:focus-visible { outline: 2px solid var(--destructive, #be123c); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input Field",
+      "kind": "input",
+      "refersTo": "input-default",
+      "description": "Visible-label form input with subtle stone fill, 12px control corners, and terracotta caret.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Customer name</span><input type=\"text\" class=\"ds-input\" placeholder=\"e.g. राजेश हार्डवेयर\" /></label>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 6px; width: 280px; font-family: var(--font-sans, Mukta, sans-serif); } .ds-field-label { font-size: 13px; font-weight: 600; color: var(--foreground, #1c1917); } .ds-input { height: 36px; width: 100%; padding: 4px 12px; border: 1px solid var(--border, #e7e1d8); border-radius: var(--radius-lg, 12px); background: color-mix(in srgb, var(--input, #e7e1d8) 45%, var(--card, #ffffff)); color: var(--foreground, #1c1917); caret-color: var(--brand-text, #c2410c); font-family: var(--font-sans, Mukta, sans-serif); font-size: 14px; outline: none; transition: border-color 150ms ease, box-shadow 150ms ease; } .ds-input::placeholder { color: var(--muted-foreground, #57534e); } .ds-input:focus-visible { border-color: var(--ring, #c2410c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring, #c2410c) 25%, transparent); }"
+    },
+    {
+      "name": "Ledger Header Navigation",
+      "kind": "nav",
+      "description": "Single-row 56px hairline header pairing Bahi Mark logo, section anchor links, and sign-in control.",
+      "html": "<header class=\"ds-header\"><div class=\"ds-header-left\"><span class=\"ds-brand\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 64 64\" fill=\"none\" aria-hidden=\"true\"><rect x=\"4\" y=\"4\" width=\"56\" height=\"56\" rx=\"14\" fill=\"var(--brand-fill, #c2410c)\"/><path d=\"M22.5 19V45.5H42.5\" stroke=\"#ffffff\" stroke-width=\"4.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M29.5 29.5L41.5 41.5\" stroke=\"#ffffff\" stroke-width=\"4\" stroke-linecap=\"round\"/><path d=\"M41.5 29.5L29.5 41.5\" stroke=\"#ffffff\" stroke-opacity=\"0.78\" stroke-width=\"4\" stroke-linecap=\"round\"/></svg><span>Ledger<span class=\"ds-brand-accent\">-X</span></span></span><nav class=\"ds-nav-links\" aria-label=\"Primary\"><a href=\"#khata\" class=\"ds-nav-link\">Khata</a><a href=\"#collection\" class=\"ds-nav-link\">UPI Collection</a><a href=\"#statements\" class=\"ds-nav-link\">A4 Statements</a><a href=\"#portability\" class=\"ds-nav-link\">Portability</a></nav></div><a href=\"#signin\" class=\"ds-nav-signin\">Sign in</a></header>",
+      "css": ".ds-header { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 20px; background: var(--background, #faf8f5); border-bottom: 1px solid var(--border, #e7e1d8); font-family: var(--font-sans, Mukta, sans-serif); } .ds-header-left { display: flex; align-items: center; gap: 28px; } .ds-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; color: var(--foreground, #1c1917); } .ds-brand-accent { color: var(--brand-text, #c2410c); } .ds-nav-links { display: flex; align-items: center; gap: 20px; } .ds-nav-link { font-size: 14px; font-weight: 500; color: var(--muted-foreground, #57534e); text-decoration: none; transition: color 150ms ease; } .ds-nav-link:hover { color: var(--foreground, #1c1917); } .ds-nav-link:focus-visible { outline: 2px solid var(--ring, #c2410c); outline-offset: 4px; } .ds-nav-signin { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: var(--radius-lg, 12px); font-size: 14px; font-weight: 600; color: var(--foreground, #1c1917); text-decoration: none; transition: background-color 150ms ease; } .ds-nav-signin:hover { background: var(--muted, #f2eee8); } .ds-nav-signin:focus-visible { outline: 2px solid var(--ring, #c2410c); outline-offset: 2px; }"
+    },
+    {
+      "name": "Status & Payment Method Pill",
+      "kind": "chip",
+      "refersTo": "badge-pill",
+      "description": "Compact full-radius mono pills for payment methods and selected register markers.",
+      "html": "<div class=\"ds-pill-row\"><span class=\"ds-pill ds-pill-selected\">Selected</span><span class=\"ds-pill\">UPI</span><span class=\"ds-pill\">CSV</span></div>",
+      "css": ".ds-pill-row { display: inline-flex; align-items: center; gap: 8px; } .ds-pill { display: inline-flex; align-items: center; height: 22px; padding: 2px 10px; border: 1px solid var(--border, #e7e1d8); border-radius: 9999px; background: var(--muted, #f2eee8); color: var(--muted-foreground, #57534e); font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 12px; font-weight: 500; } .ds-pill-selected { background: var(--background, #faf8f5); color: var(--brand-text, #c2410c); }"
+    },
+    {
+      "name": "Ledger Surface Card",
+      "kind": "card",
+      "refersTo": "card-surface",
+      "description": "16px-radius standalone ledger summary card separated by a 1px hairline border.",
+      "html": "<article class=\"ds-card\"><p class=\"ds-card-kicker\">Sample shop · Total outstanding</p><p class=\"ds-card-figure\">₹48,650</p><p class=\"ds-card-meta\">Across 4 active customers · Shree Ganesh Kirana</p></article>",
+      "css": ".ds-card { max-width: 340px; padding: 20px 24px; border: 1px solid var(--border, #e7e1d8); border-radius: var(--radius-xl, 16px); background: var(--card, #ffffff); color: var(--card-foreground, #1c1917); font-family: var(--font-sans, Mukta, sans-serif); } .ds-card-kicker { margin: 0; font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-foreground, #57534e); } .ds-card-figure { margin: 8px 0 0; font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 36px; font-weight: 700; line-height: 1; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; color: var(--foreground, #1c1917); } .ds-card-meta { margin: 8px 0 0; font-size: 14px; color: var(--muted-foreground, #57534e); }"
+    },
+    {
+      "name": "3-Bucket FIFO Aging Strip",
+      "kind": "custom",
+      "refersTo": "aging-segment-overdue",
+      "description": "Proportional horizontal receivables aging strip transitioning from fresh linen to 60+ day overdue crimson.",
+      "html": "<div class=\"ds-aging-strip\" role=\"group\" aria-label=\"Sample receivables FIFO aging buckets\"><button type=\"button\" class=\"ds-aging-seg ds-aging-fresh\" style=\"flex-grow: 22400\"><span class=\"ds-aging-lbl\">0–30 days</span><span class=\"ds-aging-val\">₹22,400</span></button><button type=\"button\" class=\"ds-aging-seg ds-aging-warn\" style=\"flex-grow: 12050\"><span class=\"ds-aging-lbl\">31–60 days</span><span class=\"ds-aging-val\">₹12,050</span></button><button type=\"button\" class=\"ds-aging-seg ds-aging-overdue\" style=\"flex-grow: 14200\"><span class=\"ds-aging-lbl\">60+ days overdue</span><span class=\"ds-aging-val\">₹14,200</span></button></div>",
+      "css": ".ds-aging-strip { display: flex; width: 100%; border: 1px solid var(--border, #e7e1d8); overflow: hidden; } .ds-aging-seg { display: flex; flex-basis: 0; flex-direction: column; justify-content: center; min-height: 68px; padding: 10px 20px; border: none; text-align: left; cursor: pointer; transition: flex-grow 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-aging-seg:hover { opacity: 0.95; } .ds-aging-seg:focus-visible { outline: 2px solid var(--ring, #c2410c); outline-offset: -2px; } .ds-aging-fresh { background: var(--aging-fresh, #e8e1d8); color: var(--aging-fresh-foreground, #1c1917); } .ds-aging-warn { background: var(--aging-warn, #df9ca0); color: var(--aging-warn-foreground, #1c1917); } .ds-aging-overdue { background: var(--aging-overdue, #b43138); color: var(--aging-overdue-foreground, #ffffff); } .ds-aging-lbl { font-family: var(--font-sans, Mukta, sans-serif); font-size: 12px; font-weight: 500; opacity: 0.9; } .ds-aging-val { margin-top: 2px; font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; } @media (max-width: 639px) { .ds-aging-strip { flex-direction: column; } } @media (prefers-reduced-motion: reduce) { .ds-aging-seg { transition: none; } }"
+    },
+    {
+      "name": "Closing Tape Customer Row",
+      "kind": "custom",
+      "description": "Interactive hairline-divided register row showing Latin/Devanagari names, FIFO age, signed delta, and semantic balance.",
+      "html": "<div class=\"ds-tape\"><button type=\"button\" aria-pressed=\"true\" class=\"ds-row ds-row-selected\"><span><span class=\"ds-row-head\"><span class=\"ds-row-name\">Meena Traders</span><span class=\"ds-row-tag\">Selected</span></span><span class=\"ds-row-sub\">Oldest unpaid 64 days</span></span><span class=\"ds-row-amt ds-amt-overdue\">₹14,200</span></button><button type=\"button\" aria-pressed=\"false\" class=\"ds-row\"><span><span class=\"ds-row-head\"><span class=\"ds-row-name\">राजेश हार्डवेयर</span></span><span class=\"ds-row-sub\">Oldest unpaid 18 days</span></span><span class=\"ds-row-amt\">₹11,400</span></button><button type=\"button\" aria-pressed=\"false\" class=\"ds-row\"><span><span class=\"ds-row-head\"><span class=\"ds-row-name\">Suresh Kirana</span></span><span class=\"ds-row-sub\">Oldest unpaid 41 days · <span class=\"ds-row-paid\">+₹4,500 Paid via UPI</span></span></span><span class=\"ds-row-amt\">₹12,050</span></button><button type=\"button\" aria-pressed=\"false\" class=\"ds-row\"><span><span class=\"ds-row-head\"><span class=\"ds-row-name\">प्रिया बेकरी</span></span><span class=\"ds-row-sub\">Oldest unpaid 6 days · <span class=\"ds-row-credit\">−₹2,850 Credit given</span></span></span><span class=\"ds-row-amt\">₹11,000</span></button></div>",
+      "css": ".ds-tape { border: 1px solid var(--border, #e7e1d8); background: var(--card, #ffffff); font-family: var(--font-sans, Mukta, sans-serif); } .ds-row { display: flex; width: 100%; min-height: 62px; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 20px; border: none; border-bottom: 1px solid var(--border, #e7e1d8); background: var(--card, #ffffff); text-align: left; cursor: pointer; transition: background-color 150ms ease; } .ds-row:last-child { border-bottom: none; } .ds-row:not(.ds-row-selected):hover { background: color-mix(in srgb, var(--muted, #f2eee8) 45%, transparent); } .ds-row-selected { background: color-mix(in srgb, var(--muted, #f2eee8) 80%, transparent); } .ds-row:focus-visible { outline: 2px solid var(--ring, #c2410c); outline-offset: -2px; } .ds-row-head { display: flex; align-items: center; gap: 8px; } .ds-row-name { font-size: 15px; font-weight: 600; color: var(--foreground, #1c1917); } .ds-row-tag { padding: 1px 8px; border: 1px solid var(--border, #e7e1d8); border-radius: 9999px; background: var(--background, #faf8f5); color: var(--brand-text, #c2410c); font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 12px; } .ds-row-sub { display: block; margin: 2px 0 0; font-size: 13px; color: var(--muted-foreground, #57534e); } .ds-row-credit { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-weight: 500; font-variant-numeric: tabular-nums; color: var(--foreground, #1c1917); } .ds-row-paid { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-weight: 500; font-variant-numeric: tabular-nums; color: var(--positive, #047857); } .ds-row-amt { font-family: var(--font-mono, 'JetBrains Mono', monospace); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--foreground, #1c1917); } .ds-amt-overdue { color: var(--destructive, #be123c); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Counter Bahi Register",
+    "overview": "Ledger-X Web translates the physical Indian shopkeeper's *bahi khata* into a crisp, zero-ambiguity digital ledger shared across the daytime counter and evening desk. Every screen behaves like a ruled account book: one unmistakable hero figure leads the eye, 1px warm stone hairlines organize customer rows and collection slips without decorative bloat, and color carries strict accounting truth rather than marketing flourish.\n\nThe visual system defaults to **Bahi Terracotta** (`data-theme=\"bahi-terracotta\"`), pairing warm parchment paper (`#faf8f5`) and crisp ledger sheets (`#ffffff`) on the public `/` landing surface with a charred-stone dark mode (`#0c0a09`) as the authenticated app's default canvas. Both modes enforce WCAG AA contrast across Latin and Devanagari scripts and support four additional user-selectable WCAG-verified palettes (`sindoor-ledger`, `kisan-brass`, `chai-slate`, `midnight-ink`) without altering layout or money semantics. We explicitly reject corporate fintech navy-and-green palettes, SaaS card grids with floating device mockups, and decorative shadows on dark surfaces.",
+    "keyCharacteristics": [
+      "Single-book ledger discipline: One primary hero figure (`Total outstanding`) and one primary action per view, framed by continuous 1px hairlines instead of nested cards.",
+      "Strict money semantics: Terracotta orange is the sole chromatic brand hue; emerald is reserved exclusively for money received; credit given remains neutral ink; rose flags 60+ day overdue balances and destructive actions.",
+      "Bilingual Devanagari + tabular precision: Mukta renders Latin and Devanagari customer names seamlessly alongside JetBrains Mono with tabular numerals (`en-IN` lakh/crore grouping).",
+      "Counter-ready density: Touch-safe 44px controls, always-visible row actions, crisp A4 print stylesheets, and calm 150–220ms state transitions that honor `prefers-reduced-motion`."
+    ],
+    "rules": [
+      {
+        "name": "The Money Color Separation Rule",
+        "body": "Emerald (`--positive`) means \"money arrived\" and nothing else; never reuse it for selection states, active indicators, or generic online badges. Credit given stays neutral ink (`--foreground` / `--chart-2`), and balances switch to rose (`--destructive`) only at 60+ days overdue.",
+        "section": "colors"
+      },
+      {
+        "name": "The Single Brand Hue Rule",
+        "body": "In the default Bahi Terracotta system, terracotta orange (`--brand-fill` `#c2410c` / `--brand` `#ea580c`) is the sole chromatic brand hue; never introduce secondary blue, purple, or teal brand accents outside the user-selected alternate themes.",
+        "section": "colors"
+      },
+      {
+        "name": "The Token-Only Enforcement Rule",
+        "body": "Every component color must reference a declared CSS custom property (`bg-primary`, `text-positive`, `border-border`, `var(--chart-2)`). Hardcoded hex values or raw Tailwind color utilities break multi-theme switching and fail CI.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Rupee Rule",
+        "body": "Every currency amount on web uses JetBrains Mono with `tabular-nums` and Indian `en-IN` lakh/crore grouping so live credit/payment updates never cause horizontal jitter.",
+        "section": "typography"
+      },
+      {
+        "name": "The 12px Web Floor Rule",
+        "body": "No web body, caption, table header, or chart axis label drops below `12px` (`text-xs`).",
+        "section": "typography"
+      },
+      {
+        "name": "The Devanagari Safety Rule",
+        "body": "Customer names always render in Mukta (`--font-sans`), never in JetBrains Mono, because monospace lacks Devanagari glyph coverage.",
+        "section": "typography"
+      },
+      {
+        "name": "The Continuous Hairline Frame Rule",
+        "body": "Sections and columns are structured by shared `1px` horizontal and vertical borders (`--border`) rather than floating cards separated by wide gutters.",
+        "section": "layout"
+      },
+      {
+        "name": "The Zero Dark Shadow Rule",
+        "body": "Dark surfaces never cast drop shadows; separation relies solely on surface lightness steps (`#0c0a09` → `#181412` → `#241f1c`) and 1px hairlines (`#2c2623`).",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use semantic CSS tokens (`bg-primary`, `text-positive`, `text-destructive`, `border-border`) so all 5 user-selectable palettes and light/dark modes stay intact.",
+      "Do apply JetBrains Mono with `tabular-nums` and `en-IN` currency grouping to every rupee figure, and pair every semantic color with an explicit `+` / `−` sign or plain text label.",
+      "Do keep `Total outstanding`, `Oldest unpaid N days`, and `Collection` exact across all web surfaces.",
+      "Do preserve `44px` minimum touch targets on public/mobile controls, visible focus outlines (`outline-ring`), and `prefers-reduced-motion` fallbacks for every animation (`fade-up`, `ledger-settle`, aging bar flex transitions).",
+      "Do differentiate chart series without color alone — pair hatched neutral bars (`--chart-2`) for credit given against solid emerald bars (`--positive` / `--chart-1`) for payments received, with a text legend and `<figcaption>` summary.",
+      "Do render customer names in Mukta (`--font-sans`) so Devanagari script never falls back to mismatched system fonts."
+    ],
+    "donts": [
+      "Don't use emerald (`--positive`) for selected rows, active nav items, online indicators, or generic success badges — emerald strictly means money received.",
+      "Don't paint ordinary receivables brand orange or rose by default; balances stay neutral ink until 60+ days overdue.",
+      "Don't place raw Tailwind color classes (`orange-*`, `emerald-*`, `red-*`, `blue-*`) or hardcoded hex fills in UI components.",
+      "Don't add drop shadows to dark surfaces or place bright white content cards directly on dark backgrounds (the scannable UPI QR frame is the sole white quiet-zone exception).",
+      "Don't place decorative uppercase kickers above `<h1>` or `<h2>` headings, or ship text smaller than `12px` on web.",
+      "Don't hide row actions behind desktop `:hover` states — keep ledger actions reachable on touch and keyboard."
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+---
+version: 1
+slug: "app-page-tsx"
+primary_target: "app/page.tsx"
+related_targets: []
+---
+
+# Surface Brief — Ledger-X Public Landing Page (`/`)
+
+- **Scope:** `apps/web/app/page.tsx` and supporting landing components under `apps/web/components/landing/`
+- **Visitor mode:** Persuade
+- **Audience:** Indian small-shop owners (kirana, hardware, service shops) evaluating Ledger-X on desktop or mobile browser.
+- **Primary actions:** `Continue with Google` (`/login`, triggers Google sign-in flow) and `Download Android APK` (`https://github.com/MayankXDev13/ledger-x/releases`). Signed-in visitors arriving at `/` are redirected cleanly to `/dashboard` (`LANDING_ROUTE`) while signed-out visitors immediately see the full landing page without a loading gate.
+- **Proof & constraints:** Strictly verified shipped capabilities only (single-book credit/payment recording with Cash/UPI/Other, per-customer `upi://pay` QR & FIFO aging, printable A4 PDF statements, 12-month dashboard analytics, Android offline write queue + PIN/biometric app lock, CSV/JSON export & self-serve account deletion, authenticated MCP v2 server). All demonstration figures are clearly labelled `Sample shop` synthetic data. Must pass `scripts/check-web-colors.ts`, `scripts/check-web-tokens.ts`, light & dark modes, all 5 appearance themes, and static export (`PAGES_EXPORT=1`).
+- **Critique reference comp:** `.impeccable/mocks/decision/aging-tape.png` (build path: code-led for this session per decision page flip; `.impeccable/config.json` keeps `"comp"` as project default).
+
+## Direction contract
+
+- **THESIS:** Ledger-X opens directly as a live shop closing tape — one unmistakable `Total outstanding` figure (`₹48,650`, clearly labelled `Sample shop`) and a full-width 3-bucket FIFO receivables aging bar sit beside the primary offer and sign-in actions, refusing the SaaS split hero with a floating device mockup and equal-height feature icon cards.
+- **OWN-WORLD:** Established Ledger-X Bahi Terracotta system via CSS tokens: warm Bahi paper (`--background`), crisp white ledger surfaces (`--card`), 1px warm stone hairlines (`--border`), charcoal ink (`--foreground`), terracotta brand fill (`--brand-fill` `#C2410C` / `--brand` `#EA580C`) as the sole chromatic brand hue, emerald (`--positive` `#047857` / `#34D399`) strictly reserved for payments received, and rose (`--destructive` `#BE123C` / `#FB7185`) strictly for 60+ day overdue balances; Mukta (Latin + Devanagari) paired with JetBrains Mono `tabular-nums` in `en-IN` lakh/crore grouping, 12px controls, 16px surfaces, zero shadows on dark surfaces, no kickers above headings.
+- **STORY:** Within five seconds a shopkeeper sees how Ledger-X replaces paper slips with one unambiguous book across Android and web, clicks live sample customer rows (in Latin and Devanagari) to inspect FIFO aging and a real `upi://pay` QR slip, scrolls through real A4 statement printing, Android offline queue resilience, and full CSV/JSON + MCP v2 ownership, then clicks `Continue with Google` or `Download Android APK`.
+- **FIRST VIEWPORT:** Single-row hairline header (`Ledger-X` brand mark left, four anchor links `Khata`, `UPI Collection`, `A4 Statements`, `Portability`, plus theme toggle and `Sign in` right). Directly below, a full-width 2-zone hairline-divided ledger header band: left ~64% holds the `<h1>` (`Know every rupee owed before the shutter comes down.`), one plain line introducing single-book credit tracking across Android and web, and `Continue with Google` (terracotta primary) beside `Download Android APK` (secondary outlined); right ~36% displays the single hero figure (`Sample shop · Total outstanding`, `₹48,650`, `Across 4 active customers`). Directly beneath spans a full-width 3-segment proportional FIFO aging strip (`0–30 days`, `31–60 days`, `60+ days overdue`). Below the strip sits the two-zone closing tape: left ~64% lists 4 interactive hairline customer rows (`Meena Traders`, `राजेश हार्डवेयर`, `Suresh Kirana`, `प्रिया बेकरी`) with exact `Oldest unpaid N days` labels and signed amounts; right ~36% pins the live `upi://pay` QR collection slip bound to the selected customer, with the opening of the `Printable A4 statements & offline Android` band visible at the bottom edge.
+- **FORM:** Receivables Aging Tape (candidate 3 of 7 on the grounded list; option 2 on the surface decision page; `seed:dcbef9c35759ad12`).
+- **SIGNATURE INTERACTION & MOTION:** Clicking any customer row in the closing tape — or toggling an inline `Record sample credit / payment` action on the sample khata — updates the pinned `upi://pay` QR code (rendered live with `react-qr-code`), recalculates the `Total outstanding` hero number and 3-bucket FIFO aging bar widths smoothly (`220ms cubic-bezier(0.22, 1, 0.36, 1)`), and copies a real `upi://pay` link with accessible live-region feedback; content starts visible by default with restrained entrance choreography respecting `prefers-reduced-motion`.
+- **FINISH:** unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
