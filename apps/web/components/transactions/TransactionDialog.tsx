@@ -415,11 +415,6 @@ function TransactionForm({
                   <FormError name="note" />
                 </div>
               </fieldset>
-              {loading && (
-                <p role="status" className="text-sm">
-                  Saving entry… Wait for confirmation.
-                </p>
-              )}
               {submitError ? (
                 <p role="alert" className="text-xs font-medium text-destructive">
                   {submitError}
