@@ -1,9 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
+import {
+  formatStatementPeriod,
+  statementDateParam,
+  statementPeriodError,
+} from "@ledger-x/ledger-cache/statements";
 import { CalendarRange, FileText, Printer, CheckCircle2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -26,46 +31,20 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 
-function parseCalendarDate(value: string): Date | null {
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  // Date-only values represent local calendar days, not UTC timestamps.
-  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
-    ? parseISO(trimmed)
-    : new Date(trimmed);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
-}
-
-function sanitizeQueryDate(value: string | null): string {
-  if (!value) return "";
-  const parsed = parseCalendarDate(value);
-  return parsed ? format(parsed, "yyyy-MM-dd") : "";
+function formatEntryDate(value: string) {
+  return format(parseISO(value), "dd MMM yyyy");
 }
 
 export function StatementView() {
   const searchParams = useSearchParams();
   const customerId = searchParams.get("id") ?? "";
 
-  const initialStart = sanitizeQueryDate(searchParams.get("start"));
-  const initialEnd = sanitizeQueryDate(searchParams.get("end"));
-
-  const [start, setStart] = useState(initialStart);
-  const [end, setEnd] = useState(initialEnd);
-  const [applied, setApplied] = useState({
-    start: initialStart,
-    end: initialEnd,
-  });
-  const [periodError, setPeriodError] = useState<string | null>(null);
-
-  /** Applies the period, refusing a range whose start is after its end. */
-  const applyPeriod = () => {
-    if (start && end && start > end) {
-      setPeriodError("The start date must be on or before the end date.");
-      return;
-    }
-    setPeriodError(null);
-    setApplied({ start, end });
-  };
+  const [start, setStart] = useState(() => statementDateParam(searchParams.get("start")));
+  const [end, setEnd] = useState(() => statementDateParam(searchParams.get("end")));
+  const [applied, setApplied] = useState({ start, end });
+  const [showErrors, setShowErrors] = useState(false);
+  const periodError = statementPeriodError(start, end);
+  const invalid = showErrors && !!periodError;
 
   const {
     data: statement,
@@ -79,23 +58,7 @@ export function StatementView() {
 
   const hasEntries = (statement?.entries.length ?? 0) > 0;
 
-  const periodLabel = useMemo(() => {
-    const appliedStartDate = parseCalendarDate(applied.start);
-    const appliedEndDate = parseCalendarDate(applied.end);
-    if (appliedStartDate && appliedEndDate) {
-      return `${format(appliedStartDate, "dd MMM yyyy")} – ${format(
-        appliedEndDate,
-        "dd MMM yyyy",
-      )}`;
-    }
-    if (appliedStartDate) {
-      return `From ${format(appliedStartDate, "dd MMM yyyy")}`;
-    }
-    if (appliedEndDate) {
-      return `Until ${format(appliedEndDate, "dd MMM yyyy")}`;
-    }
-    return "All transactions";
-  }, [applied]);
+  const periodLabel = formatStatementPeriod(applied.start, applied.end);
 
   return (
     <div className="flex flex-col gap-5 p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto w-full pb-24 lg:pb-8 fade-up">
@@ -139,45 +102,35 @@ export function StatementView() {
           className="flex flex-wrap items-end gap-3 rounded-xl border border-border/60 bg-card p-4"
           onSubmit={(event) => {
             event.preventDefault();
-            applyPeriod();
+            if (periodError) {
+              setShowErrors(true);
+              event.currentTarget.querySelector("input")?.focus();
+              return;
+            }
+            setApplied({ start, end });
           }}
         >
-          <div className="space-y-1.5 w-full min-w-0 sm:w-44">
-            <Label htmlFor="statement-start" className="text-xs font-semibold">
-              Start date
-            </Label>
-            <Input
-              id="statement-start"
-              type="date"
-              max="9999-12-31"
-              value={start}
-              onChange={(event) => {
-                setStart(event.target.value);
-                setPeriodError(null);
-              }}
-              aria-invalid={!!periodError}
-              aria-describedby={periodError ? "statement-period-error" : undefined}
-              className="border-border bg-muted/20 dark:scheme-dark"
-            />
-          </div>
-          <div className="space-y-1.5 w-full min-w-0 sm:w-44">
-            <Label htmlFor="statement-end" className="text-xs font-semibold">
-              End date
-            </Label>
-            <Input
-              id="statement-end"
-              type="date"
-              max="9999-12-31"
-              value={end}
-              onChange={(event) => {
-                setEnd(event.target.value);
-                setPeriodError(null);
-              }}
-              aria-invalid={!!periodError}
-              aria-describedby={periodError ? "statement-period-error" : undefined}
-              className="border-border bg-muted/20 dark:scheme-dark"
-            />
-          </div>
+          {[
+            { id: "statement-start", label: "Start date", value: start, setValue: setStart },
+            { id: "statement-end", label: "End date", value: end, setValue: setEnd },
+          ].map(({ id, label, value, setValue }) => (
+            <div key={id} className="space-y-1.5 w-full min-w-0 sm:w-44">
+              <Label htmlFor={id} className="text-xs font-semibold">
+                {label}
+              </Label>
+              <Input
+                id={id}
+                type="date"
+                max="9999-12-31"
+                value={value.slice(0, 10)}
+                onBlur={() => setShowErrors(true)}
+                onChange={(event) => setValue(event.target.value)}
+                aria-invalid={invalid}
+                aria-describedby={invalid ? "statement-period-error" : undefined}
+                className="border-border bg-muted/20 dark:scheme-dark"
+              />
+            </div>
+          ))}
           <Button
             type="submit"
             variant="outline"
@@ -195,13 +148,13 @@ export function StatementView() {
             onClick={() => {
               setStart("");
               setEnd("");
-              setPeriodError(null);
+              setShowErrors(false);
               setApplied({ start: "", end: "" });
             }}
           >
             Clear
           </Button>
-          {periodError ? (
+          {invalid ? (
             <p
               id="statement-period-error"
               role="alert"
@@ -317,7 +270,7 @@ export function StatementView() {
                     <span className="tabular-nums">{entry.type === "credit" ? "+" : "−"}{formatCurrency(entry.amount)}</span>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {format(parseISO(entry.date), "dd MMM yyyy")}
+                    {formatEntryDate(entry.date)}
                     {entry.paymentMethod && ` · ${paymentMethodLabel(entry.paymentMethod)}`}
                   </p>
                   {entry.note && <p className="[overflow-wrap:anywhere]">{entry.note}</p>}
@@ -348,7 +301,7 @@ export function StatementView() {
                       return (
                         <tr key={entry.id} className="align-top">
                           <td className="px-3 py-2.5 text-muted-foreground whitespace-nowrap">
-                            {format(parseISO(entry.date), "dd MMM yyyy")}
+                            {formatEntryDate(entry.date)}
                           </td>
                           <td className="px-3 py-2.5">
                             <span className="text-foreground">

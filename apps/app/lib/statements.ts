@@ -1,6 +1,7 @@
 // Statement rendering helpers: HTML template for expo-print and the shared
 // file naming convention `<customer-slug>-statement-<start>_<end>.pdf`.
-import { format, isValid, parseISO } from "date-fns";
+import { parseISO } from "date-fns";
+import { formatStatementPeriod } from "@ledger-x/ledger-cache/statements";
 import type { Statement } from "./api";
 import { paymentMethodLabel } from "./payments";
 
@@ -16,12 +17,6 @@ const HTML_ESCAPES: Record<string, string> = {
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
-}
-
-export function statementDateInput(value?: string): string {
-  if (!value) return "";
-  const date = parseISO(value);
-  return isValid(date) ? format(date, "yyyy-MM-dd") : "";
 }
 
 export function formatStatementDate(iso: string): string {
@@ -67,14 +62,7 @@ export function renderStatementHtml(
   opts: { businessName?: string } = {},
 ): string {
   const business = escapeHtml(opts.businessName?.trim() || "Ledger-X");
-  const period =
-    statement.start && statement.end
-      ? `${formatStatementDate(statement.start)} – ${formatStatementDate(statement.end)}`
-      : statement.start
-        ? `From ${formatStatementDate(statement.start)}`
-        : statement.end
-          ? `Until ${formatStatementDate(statement.end)}`
-          : "All transactions";
+  const period = formatStatementPeriod(statement.start, statement.end);
 
   const rows = statement.entries
     .map((entry) => {

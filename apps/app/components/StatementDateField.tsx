@@ -1,23 +1,60 @@
 import { useState } from "react";
-import { Modal, Platform, Pressable, Text, View } from "react-native";
+import { Modal, Platform, Text, View } from "react-native";
 import DateTimePicker, {
   DateTimePickerAndroid,
 } from "@react-native-community/datetimepicker";
 import { Ionicons } from "@expo/vector-icons";
 import { format, parseISO } from "date-fns";
 import { useAppearance } from "@/lib/appearance-provider";
+import { AnimatedPressable, usePressable } from "@/lib/press-feedback";
 import { formatStatementDate } from "@/lib/statements";
+
+export function StatementFilterButton({
+  label,
+  accessibilityLabel = label,
+  disabled = false,
+  onPress,
+}: {
+  label: string;
+  accessibilityLabel?: string;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  const { animatedStyle, onPressIn, onPressOut } = usePressable();
+  return (
+    <AnimatedPressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      className="min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-surface px-3 active:bg-bg"
+      style={animatedStyle}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      onPress={onPress}
+    >
+      <Text
+        className={`font-mukta-semibold text-[15px] leading-[22px] ${disabled ? "text-ink-muted" : "text-ink"}`}
+      >
+        {label}
+      </Text>
+    </AnimatedPressable>
+  );
+}
 
 export function StatementDateField({
   label,
   value,
   onChange,
+  error,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  error: string | null;
 }) {
   const { colors, themeVars } = useAppearance();
+  const { animatedStyle, onPressIn, onPressOut, reduceMotion } = usePressable();
   const [draft, setDraft] = useState<Date | null>(null);
   const displayDate = value ? formatStatementDate(value) : "";
 
@@ -42,31 +79,38 @@ export function StatementDateField({
   }
 
   return (
-    <>
-      <Pressable
+    <View className="min-w-[114px] flex-1 gap-1">
+      <Text className="font-mukta-medium text-[13px] leading-[18px] text-ink-muted">
+        {label}
+      </Text>
+      <AnimatedPressable
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityValue={{ text: displayDate || "Any date" }}
-        className="min-h-[44px] min-w-[114px] flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-2 active:opacity-70"
+        accessibilityHint={error ?? undefined}
+        className="min-h-[44px] flex-row items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-raised px-2 active:bg-surface"
+        style={animatedStyle}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
         onPress={openPicker}
       >
         <Ionicons name="calendar-outline" size={16} color={colors.inkMuted} />
-        <Text className="shrink text-[13px] text-ink">
-          {displayDate || label}
+        <Text className="shrink font-mukta-medium text-[13px] leading-[18px] text-ink">
+          {displayDate || "—"}
         </Text>
-      </Pressable>
+      </AnimatedPressable>
       {draft && (
         <Modal
           transparent
-          animationType="fade"
+          animationType={reduceMotion ? "none" : "fade"}
           onRequestClose={() => setDraft(null)}
         >
           <View
             style={themeVars}
             className="flex-1 justify-center bg-black/50 px-3"
           >
-            <View className="rounded-xl bg-surface p-3">
-              <Text className="text-center font-semibold text-ink">
+            <View className="rounded-2xl border border-line bg-surface p-4">
+              <Text className="text-center font-mukta-semibold text-[16px] leading-[22px] text-ink">
                 {label}
               </Text>
               <DateTimePicker
@@ -76,37 +120,26 @@ export function StatementDateField({
                 value={draft}
                 onValueChange={(_, selected) => setDraft(selected)}
               />
-              <View className="flex-row items-center justify-between">
-                <Pressable
-                  accessibilityRole="button"
-                  className="p-3"
+              <View className="flex-row flex-wrap items-center justify-between gap-2">
+                <StatementFilterButton
+                  label="Cancel"
                   onPress={() => setDraft(null)}
-                >
-                  <Text className="text-ink">Cancel</Text>
-                </Pressable>
+                />
                 {!!value && (
-                  <Pressable
-                    accessibilityRole="button"
-                    className="p-3"
+                  <StatementFilterButton
+                    label="Clear"
                     onPress={() => select(null)}
-                  >
-                    <Text className="text-ink">Clear</Text>
-                  </Pressable>
+                  />
                 )}
-                <Pressable
-                  accessibilityRole="button"
-                  className="p-3"
+                <StatementFilterButton
+                  label="Done"
                   onPress={() => select(draft)}
-                >
-                  <Text className="font-semibold text-brand-primary-text">
-                    Done
-                  </Text>
-                </Pressable>
+                />
               </View>
             </View>
           </View>
         </Modal>
       )}
-    </>
+    </View>
   );
 }

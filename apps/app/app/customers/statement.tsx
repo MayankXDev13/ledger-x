@@ -14,13 +14,17 @@ import { Ionicons } from "@expo/vector-icons";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
-import { StatementDateField } from "@/components/StatementDateField";
+import {
+  formatStatementPeriod,
+  statementDateParam,
+  statementPeriodError,
+} from "@ledger-x/ledger-cache/statements";
+import { StatementDateField, StatementFilterButton } from "@/components/StatementDateField";
 import { useStatement } from "@/hooks/useStatement";
 import {
   formatMoney,
   formatStatementDate,
   renderStatementHtml,
-  statementDateInput,
   statementFileName,
 } from "@/lib/statements";
 import { useSettings } from "@/hooks/useSettings";
@@ -41,17 +45,11 @@ export default function StatementScreen() {
   const { settings } = useSettings();
 
   const [sharing, setSharing] = useState(false);
-  const [start, setStart] = useState(() => statementDateInput(startParam));
-  const [end, setEnd] = useState(() => statementDateInput(endParam));
+  const [start, setStart] = useState(() => statementDateParam(startParam));
+  const [end, setEnd] = useState(() => statementDateParam(endParam));
   const [applied, setApplied] = useState({ start, end });
 
-  const applyPeriod = () => {
-    if (start && end && start > end) {
-      Alert.alert("Invalid period", "The start date must be on or before the end date.");
-      return;
-    }
-    setApplied({ start, end });
-  };
+  const periodError = statementPeriodError(start, end);
 
   const statementQuery = useStatement(id, {
     start: applied.start || undefined,
@@ -72,14 +70,7 @@ export default function StatementScreen() {
     }
   }, [statementQuery.error]);
 
-  const period =
-    applied.start && applied.end
-      ? `${formatStatementDate(applied.start)} – ${formatStatementDate(applied.end)}`
-      : applied.start
-        ? `From ${formatStatementDate(applied.start)}`
-        : applied.end
-          ? `Until ${formatStatementDate(applied.end)}`
-          : "All transactions";
+  const period = formatStatementPeriod(applied.start, applied.end);
 
   const sharePdf = async () => {
     if (!statement) return;
@@ -160,16 +151,33 @@ export default function StatementScreen() {
 
       {/* Period filter */}
       <View style={styles.filter}>
-        <StatementDateField label="Start date" value={start} onChange={setStart} />
-        <StatementDateField label="End date" value={end} onChange={setEnd} />
-        <Pressable
-          accessibilityRole="button"
+        <StatementDateField
+          label="Start date"
+          value={start.slice(0, 10)}
+          onChange={setStart}
+          error={periodError}
+        />
+        <StatementDateField
+          label="End date"
+          value={end.slice(0, 10)}
+          onChange={setEnd}
+          error={periodError}
+        />
+        <StatementFilterButton
+          label="Apply"
           accessibilityLabel="Apply date filter"
-          style={styles.applyBtn}
-          onPress={applyPeriod}
-        >
-          <Text style={styles.applyText}>Apply</Text>
-        </Pressable>
+          disabled={!!periodError}
+          onPress={() => setApplied({ start, end })}
+        />
+        {periodError && (
+          <Text
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            className="w-full font-mukta-medium text-[13px] leading-[18px] text-danger-text"
+          >
+            {periodError}
+          </Text>
+        )}
       </View>
 
       {loading ? (
@@ -295,20 +303,11 @@ const styles = StyleSheet.create({
   filter: {
     flexDirection: "row",
     flexWrap: "wrap",
-    alignItems: "center",
+    alignItems: "flex-end",
     gap: 8,
     paddingHorizontal: 20,
     paddingBottom: 14,
   },
-  applyBtn: {
-    minHeight: 44,
-    justifyContent: "center",
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  applyText: { color: colors.ink, fontSize: 13, fontWeight: "600" },
   loader: { flex: 1, justifyContent: "center", alignItems: "center" },
   document: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 20 },
   docHeader: {
