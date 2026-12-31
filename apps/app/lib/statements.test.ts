@@ -1,7 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import {
   formatMoney,
+  formatStatementDate,
   renderStatementHtml,
+  statementDateInput,
   statementFileName,
 } from "./statements";
 import type { Statement } from "./api";
@@ -35,6 +37,19 @@ const statement: Statement = {
     },
   ],
 };
+
+describe("statement dates", () => {
+  it("keeps calendar dates on the selected day", () => {
+    expect(statementDateInput("2028-02-29")).toBe("2028-02-29");
+    expect(formatStatementDate("2028-02-29")).toBe("29 Feb 2028");
+  });
+
+  it("leaves missing or invalid dates unselected", () => {
+    expect(statementDateInput()).toBe("");
+    expect(statementDateInput("2026-02-29")).toBe("");
+    expect(statementDateInput("invalid")).toBe("");
+  });
+});
 
 describe("statementFileName", () => {
   it("follows slug-start_end.pdf naming", () => {
@@ -76,6 +91,16 @@ describe("renderStatementHtml", () => {
     expect(html).toContain(formatMoney(200));
     expect(html).toContain(formatMoney(1500));
     expect(html).toContain("UPI");
+  });
+
+  it("prints the selected date range and ends at the entries table", () => {
+    const filtered = renderStatementHtml({
+      ...statement,
+      start: "2026-01-01",
+      end: "2026-01-31",
+    });
+    expect(filtered).toContain("01 Jan 2026 – 31 Jan 2026");
+    expect(filtered).toMatch(/<\/table>\s*<\/body>/);
   });
 
   it("escapes HTML in user-provided text", () => {

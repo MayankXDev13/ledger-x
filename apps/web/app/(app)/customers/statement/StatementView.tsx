@@ -3,26 +3,15 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { format } from "date-fns";
-import {
-  CalendarRange,
-  FileText,
-  Printer,
-  CheckCircle2,
-  Calendar as CalendarIcon,
-} from "lucide-react";
+import { format, parseISO } from "date-fns";
+import { CalendarRange, FileText, Printer, CheckCircle2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/BrandLogo";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Calendar } from "@/components/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 
 import { useStatement } from "@/hooks/useStatement";
 import { QueryErrorState } from "@/components/QueryErrorState";
@@ -37,26 +26,13 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 
-
 function parseCalendarDate(value: string): Date | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
-  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
-  if (dateOnly) {
-    const year = Number(dateOnly[1]);
-    const month = Number(dateOnly[2]);
-    const day = Number(dateOnly[3]);
-    const local = new Date(year, month - 1, day);
-    if (
-      local.getFullYear() === year &&
-      local.getMonth() === month - 1 &&
-      local.getDate() === day
-    ) {
-      return local;
-    }
-    return null;
-  }
-  const parsed = new Date(trimmed);
+  // Date-only values represent local calendar days, not UTC timestamps.
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+    ? parseISO(trimmed)
+    : new Date(trimmed);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
@@ -102,9 +78,6 @@ export function StatementView() {
   });
 
   const hasEntries = (statement?.entries.length ?? 0) > 0;
-
-  const startDate = useMemo(() => parseCalendarDate(start), [start]);
-  const endDate = useMemo(() => parseCalendarDate(end), [end]);
 
   const periodLabel = useMemo(() => {
     const appliedStartDate = parseCalendarDate(applied.start);
@@ -169,69 +142,41 @@ export function StatementView() {
             applyPeriod();
           }}
         >
-          <div className="space-y-1.5 w-full min-w-0 sm:w-auto">
+          <div className="space-y-1.5 w-full min-w-0 sm:w-44">
             <Label htmlFor="statement-start" className="text-xs font-semibold">
               Start date
             </Label>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  id="statement-start"
-                  variant="outline"
-                  data-empty={!start}
-                  className="w-48 justify-start text-left font-normal h-9 bg-muted/20 border-border/50 data-[empty=true]:text-muted-foreground text-xs"
-                >
-                  <CalendarIcon className="mr-2 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  {startDate ? (
-                    format(startDate, "PPP")
-                  ) : (
-                    <span>Pick a date</span>
-                  )}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  selected={startDate ?? undefined}
-                  onSelect={(date) => {
-                    setStart(date ? format(date, "yyyy-MM-dd") : "");
-                  }}
-                  autoFocus
-                />
-              </PopoverContent>
-            </Popover>
+            <Input
+              id="statement-start"
+              type="date"
+              max="9999-12-31"
+              value={start}
+              onChange={(event) => {
+                setStart(event.target.value);
+                setPeriodError(null);
+              }}
+              aria-invalid={!!periodError}
+              aria-describedby={periodError ? "statement-period-error" : undefined}
+              className="border-border bg-muted/20 dark:scheme-dark"
+            />
           </div>
-          <div className="space-y-1.5 w-full min-w-0 sm:w-auto">
+          <div className="space-y-1.5 w-full min-w-0 sm:w-44">
             <Label htmlFor="statement-end" className="text-xs font-semibold">
               End date
             </Label>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  id="statement-end"
-                  variant="outline"
-                  data-empty={!end}
-                  className="w-48 justify-start text-left font-normal h-9 bg-muted/20 border-border/50 data-[empty=true]:text-muted-foreground text-xs"
-                >
-                  <CalendarIcon className="mr-2 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  {endDate ? (
-                    format(endDate, "PPP")
-                  ) : (
-                    <span>Pick a date</span>
-                  )}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  selected={endDate ?? undefined}
-                  onSelect={(date) => {
-                    setEnd(date ? format(date, "yyyy-MM-dd") : "");
-                  }}
-                  autoFocus
-                />
-              </PopoverContent>
-            </Popover>
+            <Input
+              id="statement-end"
+              type="date"
+              max="9999-12-31"
+              value={end}
+              onChange={(event) => {
+                setEnd(event.target.value);
+                setPeriodError(null);
+              }}
+              aria-invalid={!!periodError}
+              aria-describedby={periodError ? "statement-period-error" : undefined}
+              className="border-border bg-muted/20 dark:scheme-dark"
+            />
           </div>
           <Button
             type="submit"
@@ -372,7 +317,7 @@ export function StatementView() {
                     <span className="tabular-nums">{entry.type === "credit" ? "+" : "−"}{formatCurrency(entry.amount)}</span>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {format(new Date(entry.date), "dd MMM yyyy")}
+                    {format(parseISO(entry.date), "dd MMM yyyy")}
                     {entry.paymentMethod && ` · ${paymentMethodLabel(entry.paymentMethod)}`}
                   </p>
                   {entry.note && <p className="[overflow-wrap:anywhere]">{entry.note}</p>}
@@ -403,7 +348,7 @@ export function StatementView() {
                       return (
                         <tr key={entry.id} className="align-top">
                           <td className="px-3 py-2.5 text-muted-foreground whitespace-nowrap">
-                            {format(new Date(entry.date), "dd MMM yyyy")}
+                            {format(parseISO(entry.date), "dd MMM yyyy")}
                           </td>
                           <td className="px-3 py-2.5">
                             <span className="text-foreground">
@@ -451,12 +396,6 @@ export function StatementView() {
                 </tbody>
               </table>
             </div>
-
-            <p className="text-xs text-muted-foreground mt-4">
-              Balances are computed over the customer&apos;s full history.
-              Soft-deleted entries are excluded. This statement is generated by
-              Ledger-X and is not a tax invoice.
-            </p>
           </>
         )}
       </div>
