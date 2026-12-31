@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   formatMoney,
+  formatStatementDate,
   renderStatementHtml,
   statementFileName,
 } from "./statements";
@@ -36,6 +37,12 @@ const statement: Statement = {
   ],
 };
 
+describe("statement dates", () => {
+  it("keeps calendar dates on the selected day", () => {
+    expect(formatStatementDate("2028-02-29")).toBe("29 Feb 2028");
+  });
+});
+
 describe("statementFileName", () => {
   it("follows slug-start_end.pdf naming", () => {
     expect(
@@ -64,6 +71,7 @@ describe("renderStatementHtml", () => {
   const html = renderStatementHtml(statement, { businessName: "Ramesh Kirana" });
 
   it("renders the period, customer, and totals", () => {
+    expect(html).toContain("01 Jan 2026 – 31 Jan 2026");
     expect(html).toContain("Ramesh Kirana");
     expect(html).toContain("Ramesh Kumar");
     expect(html).toContain("+91 99999 00001");
@@ -76,6 +84,16 @@ describe("renderStatementHtml", () => {
     expect(html).toContain(formatMoney(200));
     expect(html).toContain(formatMoney(1500));
     expect(html).toContain("UPI");
+  });
+
+  it("prints the selected date range and ends at the entries table", () => {
+    const filtered = renderStatementHtml({
+      ...statement,
+      start: "2026-01-01",
+      end: "2026-01-31",
+    });
+    expect(filtered).toContain("01 Jan 2026 – 31 Jan 2026");
+    expect(filtered).toMatch(/<\/table>\s*<\/body>/);
   });
 
   it("escapes HTML in user-provided text", () => {
