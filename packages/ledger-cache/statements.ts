@@ -2,10 +2,13 @@
 export function statementDateParam(value?: string | null): string {
   const input = value?.trim();
   if (!input || !/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(input)) return "";
-  if (!Number.isFinite(Date.parse(input))) return "";
+  // Date-only bounds use UTC. Keep an unzoned time in that same frame on every device.
+  const hasLocalTime = input.length > 10 && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(input);
+  const bound = hasLocalTime ? input + "Z" : input;
+  if (!Number.isFinite(Date.parse(bound))) return "";
   const day = input.slice(0, 10);
   // Date.parse can roll an impossible day into the following month.
-  return new Date(day).toISOString().slice(0, 10) === day ? input : "";
+  return new Date(day).toISOString().slice(0, 10) === day ? bound : "";
 }
 
 export function statementPeriodError(start: string, end: string) {
